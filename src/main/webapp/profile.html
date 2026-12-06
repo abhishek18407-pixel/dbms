@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:720px;">
+    <div class="card">
+      <div class="card-header">
+        <h1 class="card-title" style="font-size:1.35rem;">Account Profile</h1>
+        <span class="badge badge-info" id="profile-role">USER</span>
+      </div>
+
+      <form id="profile-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" required>
+          </div>
+          <div class="form-group">
+            <label for="email">Email Address (Read-only)</label>
+            <input type="email" id="email" disabled>
+          </div>
+          <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" pattern="[0-9]{10,15}" required>
+          </div>
+          <div class="form-group">
+            <label for="created">Member Since</label>
+            <input type="text" id="created" disabled>
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
+        <h2 class="card-title mb-2">Change Password (Optional)</h2>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="currentPassword">Current Password</label>
+            <input type="password" id="currentPassword" placeholder="Leave blank to keep existing">
+          </div>
+          <div class="form-group">
+            <label for="newPassword">New Password</label>
+            <input type="password" id="newPassword" minlength="6" placeholder="Minimum 6 characters">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-1">Save Changes</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth();
+      if (!user) return;
+      RailApp.renderNavbar(user, 'profile');
+
+      document.getElementById('name').value = user.name || '';
+      document.getElementById('email').value = user.email || '';
+      document.getElementById('phone').value = user.phone || '';
+      document.getElementById('created').value = user.createdAt || '';
+      document.getElementById('profile-role').textContent = user.role || 'USER';
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          name: document.getElementById('name').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          currentPassword: document.getElementById('currentPassword').value,
+          newPassword: document.getElementById('newPassword').value
+        };
+        try {
+          const res = await RailApp.api('api/auth/profile', {
+            method: 'PUT',
+            body: payload
+          });
+          RailApp.toast('Profile updated!', 'success');
+          RailApp.renderNavbar(res.data, 'profile');
+          document.getElementById('currentPassword').value = '';
+          document.getElementById('newPassword').value = '';
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

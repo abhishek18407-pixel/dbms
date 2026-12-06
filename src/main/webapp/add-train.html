@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add New Train — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="flex-between mb-2">
+        <div>
+          <h1 style="font-size:1.5rem;color:var(--navy-800);">Add New Train</h1>
+          <p class="muted">Creates the train, origin/destination route stops, and initial coach &amp; seats in one JDBC transaction.</p>
+        </div>
+        <a href="manage-trains.html" class="btn btn-outline btn-sm">&larr; Back to Trains</a>
+      </div>
+
+      <div class="card" style="max-width:900px;">
+        <div id="add-train-alert" class="form-alert" role="alert"></div>
+
+        <form id="add-train-form">
+          <h2 class="card-title mb-2">Train Details</h2>
+          <div class="grid-3">
+            <div class="form-group">
+              <label for="trainNumber">Train Number (4-6 digits)</label>
+              <input type="text" id="trainNumber" placeholder="e.g., 12640" pattern="[0-9]{4,6}" required>
+            </div>
+            <div class="form-group">
+              <label for="trainName">Train Name</label>
+              <input type="text" id="trainName" placeholder="e.g., Brindavan Express" required>
+            </div>
+            <div class="form-group">
+              <label for="trainType">Train Type</label>
+              <select id="trainType" required>
+                <option value="Superfast">Superfast</option>
+                <option value="Express">Express</option>
+                <option value="Shatabdi">Shatabdi</option>
+                <option value="Vande Bharat">Vande Bharat</option>
+                <option value="Rajdhani">Rajdhani</option>
+                <option value="Duronto">Duronto</option>
+                <option value="Mail">Mail</option>
+              </select>
+            </div>
+          </div>
+
+          <h2 class="card-title mt-2 mb-2">Primary Route &amp; Timings</h2>
+          <div class="grid-4">
+            <div class="form-group">
+              <label for="sourceStationId">Source Station</label>
+              <select id="sourceStationId" required></select>
+            </div>
+            <div class="form-group">
+              <label for="destinationStationId">Destination Station</label>
+              <select id="destinationStationId" required></select>
+            </div>
+            <div class="form-group">
+              <label for="departureTime">Departure Time</label>
+              <input type="time" id="departureTime" value="06:30" required>
+            </div>
+            <div class="form-group">
+              <label for="arrivalTime">Arrival Time</label>
+              <input type="time" id="arrivalTime" value="12:45" required>
+            </div>
+          </div>
+
+          <h2 class="card-title mt-2 mb-2">Initial Coach &amp; Seat Capacity</h2>
+          <div class="grid-3">
+            <div class="form-group">
+              <label for="coachNumber">Coach Number</label>
+              <input type="text" id="coachNumber" value="S1" required>
+            </div>
+            <div class="form-group">
+              <label for="coachType">Coach Class</label>
+              <select id="coachType" required>
+                <option value="SL">SL (Sleeper)</option>
+                <option value="3A">3A (AC 3 Tier)</option>
+                <option value="2A">2A (AC 2 Tier)</option>
+                <option value="1A">1A (First AC)</option>
+                <option value="CC">CC (Chair Car)</option>
+                <option value="EC">EC (Executive Chair)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="totalSeats">Total Seats (1-120)</label>
+              <input type="number" id="totalSeats" min="1" max="120" value="16" required>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary mt-1">Create Train</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('add-train');
+
+      await RailApp.populateStationsDropdown(['sourceStationId', 'destinationStationId']);
+
+      document.getElementById('add-train-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        AuthUI.showFormAlert('add-train-alert', '');
+
+        const srcId = Number(document.getElementById('sourceStationId').value);
+        const dstId = Number(document.getElementById('destinationStationId').value);
+        if (!srcId || !dstId || srcId === dstId) {
+          AuthUI.showFormAlert('add-train-alert', 'Please select two different stations.', 'error');
+          return;
+        }
+
+        const payload = {
+          trainNumber: document.getElementById('trainNumber').value.trim(),
+          trainName: document.getElementById('trainName').value.trim(),
+          trainType: document.getElementById('trainType').value,
+          active: true,
+          sourceStationId: srcId,
+          destinationStationId: dstId,
+          departureTime: document.getElementById('departureTime').value,
+          arrivalTime: document.getElementById('arrivalTime').value,
+          coachNumber: document.getElementById('coachNumber').value.trim().toUpperCase(),
+          coachType: document.getElementById('coachType').value,
+          totalSeats: Number(document.getElementById('totalSeats').value)
+        };
+
+        try {
+          const res = await RailApp.api('api/admin/trains/add', { method: 'POST', body: payload });
+          RailApp.toast('Train created successfully!', 'success');
+          window.location.href = `edit-train.html?id=${res.data.trainId}`;
+        } catch (err) {
+          AuthUI.showFormAlert('add-train-alert', err.message, 'error');
+          RailApp.toast(err.message, 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

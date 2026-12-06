@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search Trains — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:960px;">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h1 class="card-title" style="font-size:1.45rem;">Search Trains &amp; Check Availability</h1>
+          <p class="muted mt-1">Select origin, destination, and journey date to view live classes, fares, and seat counts.</p>
+        </div>
+      </div>
+
+      <div id="search-alert" class="form-alert" role="alert"></div>
+
+      <form id="train-search-form" novalidate>
+        <div class="grid-3" style="align-items:end;">
+          <div class="form-group">
+            <label for="srcStation">Source Station</label>
+            <select id="srcStation" required></select>
+          </div>
+          <div class="form-group">
+            <label for="dstStation">Destination Station</label>
+            <select id="dstStation" required></select>
+          </div>
+          <div class="form-group">
+            <label for="journeyDate">Journey Date</label>
+            <input type="date" id="journeyDate" required>
+          </div>
+        </div>
+
+        <div class="flex-between mt-1">
+          <button type="button" class="btn btn-outline btn-sm" id="swap-btn">&harr; Swap Stations</button>
+          <button type="submit" class="btn btn-primary">Search Available Trains</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Quick Sample Routes</h2>
+        <span class="muted">Pre-populated Indian Railway routes from MySQL</span>
+      </div>
+      <div class="grid-3" id="quick-routes-grid"></div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/train-search.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.getSession(true);
+      RailApp.renderNavbar(user, 'trains');
+
+      const dateEl = document.getElementById('journeyDate');
+      dateEl.min = TrainSearchUI.todayIso();
+      dateEl.value = RailApp.tomorrowIso();
+
+      TrainSearchUI.bindSwapButton('swap-btn', 'srcStation', 'dstStation');
+
+      try {
+        const stations = await RailApp.populateStationsDropdown(['srcStation', 'dstStation']);
+        const byCode = Object.fromEntries(stations.map(s => [s.stationCode, s.stationId]));
+        if (byCode.MAS && byCode.SBC) {
+          document.getElementById('srcStation').value = byCode.MAS;
+          document.getElementById('dstStation').value = byCode.SBC;
+        }
+
+        const samples = [
+          { from: 'MAS', to: 'SBC', title: 'Chennai (MAS) → Bengaluru (SBC)' },
+          { from: 'MYS', to: 'MAS', title: 'Mysuru (MYS) → Chennai (MAS)' },
+          { from: 'SBC', to: 'NDLS', title: 'Bengaluru (SBC) → New Delhi (NDLS)' },
+          { from: 'SBC', to: 'CSMT', title: 'Bengaluru (SBC) → Mumbai (CSMT)' },
+          { from: 'HYB', to: 'MYS', title: 'Hyderabad (HYB) → Mysuru (MYS)' },
+          { from: 'MMCT', to: 'NDLS', title: 'Mumbai (MMCT) → New Delhi (NDLS)' }
+        ];
+        document.getElementById('quick-routes-grid').innerHTML = samples.map(r => {
+          const sId = byCode[r.from] || '';
+          const dId = byCode[r.to] || '';
+          return `
+            <a class="class-box" href="train-results.html?sourceId=${sId}&destId=${dId}&date=${RailApp.tomorrowIso()}" style="text-decoration:none;">
+              <strong>${r.title}</strong>
+              <span class="muted">Tomorrow (${RailApp.tomorrowIso()})</span>
+            </a>`;
+        }).join('');
+      } catch (err) {
+        AuthUI.showFormAlert('search-alert', 'Unable to load stations: ' + err.message, 'error');
+      }
+
+      document.getElementById('train-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        AuthUI.showFormAlert('search-alert', '');
+        const src = document.getElementById('srcStation').value;
+        const dst = document.getElementById('dstStation').value;
+        const dt = document.getElementById('journeyDate').value;
+
+        const err = TrainSearchUI.validateSearchInputs(src, dst, dt);
+        if (err) {
+          AuthUI.showFormAlert('search-alert', err, 'error');
+          RailApp.toast(err, 'error');
+          return;
+        }
+        window.location.href = `train-results.html?sourceId=${encodeURIComponent(src)}&destId=${encodeURIComponent(dst)}&date=${encodeURIComponent(dt)}`;
+      });
+    });
+  </script>
+</body>
+</html>

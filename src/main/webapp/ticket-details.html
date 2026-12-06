@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ticket Details — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:940px;">
+    <div id="ticket-alert" class="form-alert" role="alert"></div>
+
+    <div id="ticket-card" class="card" style="display:none;">
+      <div class="card-header">
+        <div>
+          <span class="muted">E-Ticket / Booking Details</span>
+          <h1 class="card-title" style="font-size:1.5rem;" id="tk-pnr">PNR</h1>
+          <p class="muted" id="tk-booked-date"></p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span id="tk-status-badge"></span>
+          <a id="tk-pay-link" href="#" class="btn btn-primary btn-sm" style="display:none;">Pay Now</a>
+          <a id="tk-eticket-link" href="#" class="btn btn-primary btn-sm" style="display:none;">E-Ticket &amp; PDF</a>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">Print</button>
+          <a id="tk-cancel-link" href="#" class="btn btn-danger btn-sm" style="display:none;">Cancel Ticket</a>
+          <a href="my-bookings.html" class="btn btn-navy btn-sm">&larr; My Bookings</a>
+        </div>
+      </div>
+
+      <div class="grid-3 mb-2">
+        <div class="class-box">
+          <span class="muted">Train Information</span>
+          <strong id="tk-train">-</strong>
+          <small class="muted" id="tk-class"></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Route &amp; Timings</span>
+          <strong id="tk-route">-</strong>
+          <small class="muted" id="tk-timings"></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Journey Date &amp; Fare</span>
+          <strong id="tk-journey-date">-</strong>
+          <small class="muted" id="tk-fare"></small>
+        </div>
+      </div>
+
+      <h2 class="card-title mb-1">Passenger &amp; Seat Details</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Passenger Name</th><th>Age</th><th>Gender</th><th>Coach</th><th>Seat No.</th><th>Seat Type</th><th>Seat Status</th></tr>
+          </thead>
+          <tbody id="tk-pax-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="tk-cancel-box" class="mt-2" style="display:none;background:var(--warning-bg);padding:12px 16px;border-radius:8px;"></div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth();
+      if (!user) return;
+      RailApp.renderNavbar(user, 'bookings');
+
+      const bookingId = new URLSearchParams(window.location.search).get('id');
+      if (!bookingId) {
+        AuthUI.showFormAlert('ticket-alert', 'Missing booking ID.', 'error');
+        return;
+      }
+
+      try {
+        const res = await RailApp.api(`api/bookings/by-id?id=${encodeURIComponent(bookingId)}`);
+        const b = res.data;
+
+        document.getElementById('ticket-card').style.display = 'block';
+        document.getElementById('tk-pnr').textContent = `PNR: ${b.pnr}`;
+        document.getElementById('tk-booked-date').textContent = `Booked on ${b.bookingDate || '-'} by ${b.bookedByName}`;
+        document.getElementById('tk-status-badge').innerHTML = RailApp.statusBadge(b.bookingStatus);
+        document.getElementById('tk-train').textContent = `${b.trainNumber} — ${b.trainName}`;
+        document.getElementById('tk-class').textContent = `Travel Class: ${b.travelClass || '-'} (${b.trainType})`;
+        document.getElementById('tk-route').textContent = `${b.sourceCode} → ${b.destinationCode}`;
+        document.getElementById('tk-timings').textContent = `${b.sourceStation} (${b.departureTime}) to ${b.destinationStation} (${b.arrivalTime})`;
+        document.getElementById('tk-journey-date').textContent = b.journeyDate;
+        document.getElementById('tk-fare').textContent =
+          `Total Fare: ${RailApp.formatCurrency(b.totalFare)} | Pay: ${b.paymentStatus || 'PENDING'}`;
+
+        if (b.bookingStatus === 'PENDING') {
+          const payLink = document.getElementById('tk-pay-link');
+          payLink.style.display = 'inline-flex';
+          payLink.href = `payment.html?bookingId=${b.bookingId}`;
+        }
+        if (b.bookingStatus === 'CONFIRMED') {
+          const etLink = document.getElementById('tk-eticket-link');
+          etLink.style.display = 'inline-flex';
+          etLink.href = `e-ticket.html?id=${b.bookingId}`;
+        }
+
+        const today = new Date().toISOString().split('T')[0];
+        if (b.bookingStatus !== 'CANCELLED' && b.journeyDate >= today) {
+          const cancelLink = document.getElementById('tk-cancel-link');
+          cancelLink.style.display = 'inline-flex';
+          cancelLink.href = `cancel-ticket.html?id=${b.bookingId}`;
+        }
+
+        document.getElementById('tk-pax-tbody').innerHTML = (b.passengers || []).map((p, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${RailApp.escapeHtml(p.passengerName)}</strong></td>
+            <td>${p.age}</td>
+            <td>${RailApp.escapeHtml(p.gender)}</td>
+            <td>${RailApp.escapeHtml(p.coachNumber || '-')} (${RailApp.escapeHtml(p.coachType || '-')})</td>
+            <td><strong>${p.seatNumber ?? '-'}</strong></td>
+            <td>${RailApp.escapeHtml(p.seatType || '-')}</td>
+            <td>${RailApp.statusBadge(p.reservationStatus)}</td>
+          </tr>`).join('');
+
+        if (b.cancellationDate) {
+          const cBox = document.getElementById('tk-cancel-box');
+          cBox.style.display = 'block';
+          cBox.innerHTML = `<strong>Cancelled On:</strong> ${RailApp.escapeHtml(b.cancellationDate)} |
+            <strong>Cancellation Charge:</strong> ${RailApp.formatCurrency(b.cancellationCharge ?? 0)} |
+            <strong>Refund Amount:</strong> ${RailApp.formatCurrency(b.refundAmount ?? 0)} |
+            <strong>Refund Txn:</strong> <code>${RailApp.escapeHtml(b.refundTransactionId || '-')}</code> (${RailApp.escapeHtml(b.refundStatus || '-')}) |
+            <strong>Reason:</strong> ${RailApp.escapeHtml(b.cancellationReason || '-')}`;
+        }
+      } catch (err) {
+        AuthUI.showFormAlert('ticket-alert', err.message, 'error');
+        RailApp.toast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>

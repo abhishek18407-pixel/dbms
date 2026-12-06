@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>View Bookings — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title" style="font-size:1.35rem;">All Passenger Bookings</h1>
+            <p class="muted">Read-only operational audit view — confirmed bookings are protected from accidental edits or deletion.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="booking-search" placeholder="Search PNR, passenger, or train..." style="min-width:220px;">
+            <select id="status-filter" style="width:auto;">
+              <option value="ALL">All Statuses</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="PENDING">Pending</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>PNR</th>
+                <th>Passenger / Account</th>
+                <th>Train</th>
+                <th>Source</th>
+                <th>Destination</th>
+                <th>Journey Date</th>
+                <th>Booking Date</th>
+                <th>Fare</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination-bar"></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="pax-modal">
+    <div class="modal-box">
+      <div class="card-header">
+        <h3 class="card-title" id="pax-modal-title">Booking Details</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="pax-close">Close</button>
+      </div>
+      <div id="pax-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('bookings');
+
+      let page = 1;
+      const pageSize = 10;
+
+      async function loadBookings() {
+        const status = document.getElementById('status-filter').value;
+        const q = document.getElementById('booking-search').value.trim();
+        try {
+          const res = await RailApp.api(
+            `api/admin/bookings?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`
+          );
+          const d = res.data;
+          const items = d.items || [];
+          const total = d.total || 0;
+          const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+          document.getElementById('bookings-tbody').innerHTML = items.map(b => {
+            const firstPax = (b.passengers && b.passengers.length > 0) ? b.passengers[0].passengerName : b.bookedByName;
+            const extraCount = (b.passengers && b.passengers.length > 1) ? ` (+${b.passengers.length - 1})` : '';
+            return `
+              <tr>
+                <td><strong>${RailApp.escapeHtml(b.pnr)}</strong></td>
+                <td>${RailApp.escapeHtml(firstPax)}${extraCount}<br><small class="muted">${RailApp.escapeHtml(b.bookedByEmail)}</small></td>
+                <td>${RailApp.escapeHtml(b.trainNumber)}<br><small class="muted">${RailApp.escapeHtml(b.trainName)}</small></td>
+                <td>${RailApp.escapeHtml(b.sourceCode)}</td>
+                <td>${RailApp.escapeHtml(b.destinationCode)}</td>
+                <td>${RailApp.escapeHtml(b.journeyDate)}</td>
+                <td><small class="muted">${RailApp.escapeHtml(b.bookingDate || '-')}</small></td>
+                <td>${RailApp.formatCurrency(b.totalFare)}</td>
+                <td>${RailApp.statusBadge(b.bookingStatus)}</td>
+                <td>
+                  <button type="button" class="btn btn-outline btn-sm view-btn" data-bk='${RailApp.escapeHtml(JSON.stringify(b))}'>View Details</button>
+                </td>
+              </tr>`;
+          }).join('') || '<tr><td colspan="10" class="muted" style="text-align:center;">No bookings found.</td></tr>';
+
+          document.querySelectorAll('.view-btn').forEach(btn => btn.onclick = () => {
+            const b = JSON.parse(btn.dataset.bk);
+            document.getElementById('pax-modal-title').textContent = `PNR: ${b.pnr} (${b.bookingStatus})`;
+            document.getElementById('pax-modal-body').innerHTML = `
+              <p><strong>Train:</strong> ${RailApp.escapeHtml(b.trainNumber)} — ${RailApp.escapeHtml(b.trainName)}</p>
+              <p><strong>Route:</strong> ${RailApp.escapeHtml(b.sourceCode)} (${RailApp.escapeHtml(b.sourceStation)}) &rarr; ${RailApp.escapeHtml(b.destinationCode)} (${RailApp.escapeHtml(b.destinationStation)})</p>
+              <p><strong>Payment:</strong> ${RailApp.formatCurrency(b.totalFare)} | ${RailApp.escapeHtml(b.paymentMethod || 'N/A')} (${RailApp.escapeHtml(b.paymentStatus || 'PENDING')})</p>
+              ${b.refundAmount != null ? `<p><strong>Refund:</strong> ${RailApp.formatCurrency(b.refundAmount)} (${RailApp.escapeHtml(b.refundStatus || '-')})</p>` : ''}
+              <div class="table-wrap mt-2">
+                <table>
+                  <thead><tr><th>Name</th><th>Age</th><th>Gender</th><th>Coach</th><th>Seat</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${(b.passengers || []).map(p => `
+                      <tr>
+                        <td>${RailApp.escapeHtml(p.passengerName)}</td>
+                        <td>${p.age}</td>
+                        <td>${RailApp.escapeHtml(p.gender)}</td>
+                        <td>${RailApp.escapeHtml(p.coachNumber || '-')} (${RailApp.escapeHtml(p.coachType || '-')})</td>
+                        <td>${p.seatNumber ?? '-'}</td>
+                        <td>${RailApp.statusBadge(p.reservationStatus)}</td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>`;
+            document.getElementById('pax-modal').classList.add('active');
+          });
+
+          document.getElementById('pagination-bar').innerHTML = `
+            <span class="muted">Page ${page} of ${totalPages} (${total} bookings)</span>
+            <button type="button" class="btn btn-outline btn-sm" ${page <= 1 ? 'disabled' : ''} id="prev-b">Prev</button>
+            <button type="button" class="btn btn-outline btn-sm" ${page >= totalPages ? 'disabled' : ''} id="next-b">Next</button>`;
+          document.getElementById('prev-b').onclick = () => { page--; loadBookings(); };
+          document.getElementById('next-b').onclick = () => { page++; loadBookings(); };
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      }
+
+      document.getElementById('pax-close').onclick = () => document.getElementById('pax-modal').classList.remove('active');
+      document.getElementById('status-filter').addEventListener('change', () => { page = 1; loadBookings(); });
+      let timer;
+      document.getElementById('booking-search').addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { page = 1; loadBookings(); }, 250);
+      });
+
+      await loadBookings();
+    });
+  </script>
+</body>
+</html>

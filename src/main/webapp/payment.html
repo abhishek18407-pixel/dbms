@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulated Payment Gateway — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:940px;">
+    <div class="step-progress">
+      <div class="step-pill done">1. Select Travel Class</div>
+      <div class="step-pill done">2. Passenger Details</div>
+      <div class="step-pill active">3. Simulated Payment &amp; E-Ticket</div>
+    </div>
+
+    <div class="card" style="background:#fffbeb;border-color:#fde68a;">
+      <strong>Payment Simulation Notice:</strong> This is a simulated payment gateway for academic testing only.
+      Real payments are never processed, and real card numbers, CVVs, UPI PINs, or banking passwords are never collected or stored.
+    </div>
+
+    <div id="pay-alert" class="form-alert" role="alert"></div>
+
+    <div id="payment-layout" class="grid-2" style="grid-template-columns:1.1fr 0.9fr;display:none;">
+      <div class="card">
+        <h1 class="card-title mb-2" style="font-size:1.3rem;">Booking &amp; Fare Details</h1>
+        <div class="flex-between mb-2"><span class="muted">Booking ID</span><strong id="pay-booking-id">-</strong></div>
+        <div class="flex-between mb-2"><span class="muted">PNR Number</span><strong id="pay-pnr">-</strong></div>
+        <div class="flex-between mb-2"><span class="muted">Train</span><strong id="pay-train">-</strong></div>
+        <div class="flex-between mb-2"><span class="muted">Route &amp; Date</span><strong id="pay-route">-</strong></div>
+        <div class="flex-between mb-2"><span class="muted">Passengers</span><strong id="pay-pax-count">-</strong></div>
+        <div class="flex-between mb-2"><span class="muted">Booking Status</span><span id="pay-booking-status"></span></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
+        <div class="flex-between" style="font-size:1.2rem;">
+          <strong>Total Payable (Server-Verified)</strong>
+          <strong style="color:var(--navy-800);" id="pay-total-fare">₹0.00</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title mb-2">Choose Simulated Payment Method</h2>
+        <form id="payment-form">
+          <div class="form-group">
+            <label for="paymentMethod">Payment Method</label>
+            <select id="paymentMethod" required>
+              <option value="UPI">UPI (Simulated)</option>
+              <option value="CARD">Debit / Credit Card (Simulated)</option>
+              <option value="NET_BANKING">Net Banking (Simulated)</option>
+            </select>
+          </div>
+
+          <p class="muted mb-2" id="method-sim-note" style="font-size:0.84rem;">
+            Simulation mode: Generates a mock UPI transaction reference without requesting any UPI PIN.
+          </p>
+
+          <div class="form-group">
+            <label for="simOutcome">Test Scenario (Simulation Outcome)</label>
+            <select id="simOutcome">
+              <option value="SUCCESS">Simulate Payment Success</option>
+              <option value="FAILED">Simulate Payment Failure</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="pay-submit-btn" style="width:100%;">
+            Process Simulated Payment
+          </button>
+          <a id="view-eticket-btn" href="#" class="btn btn-navy mt-1" style="width:100%;display:none;">
+            Open E-Ticket
+          </a>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/payment.js"></script>
+</body>
+</html>

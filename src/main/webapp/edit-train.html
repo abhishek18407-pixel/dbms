@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Train — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="flex-between mb-2">
+        <div>
+          <h1 style="font-size:1.5rem;color:var(--navy-800);" id="edit-heading">Edit Train</h1>
+          <p class="muted">Update train metadata, route stops, and coaches.</p>
+        </div>
+        <a href="manage-trains.html" class="btn btn-outline btn-sm">&larr; Back to Trains</a>
+      </div>
+
+      <div id="edit-alert" class="form-alert" role="alert"></div>
+
+      <div class="card">
+        <h2 class="card-title mb-2">Basic Train Information</h2>
+        <form id="edit-train-form">
+          <div class="grid-4">
+            <div class="form-group">
+              <label for="trainNumber">Train Number</label>
+              <input type="text" id="trainNumber" pattern="[0-9]{4,6}" required>
+            </div>
+            <div class="form-group">
+              <label for="trainName">Train Name</label>
+              <input type="text" id="trainName" required>
+            </div>
+            <div class="form-group">
+              <label for="trainType">Train Type</label>
+              <select id="trainType" required>
+                <option value="Superfast">Superfast</option>
+                <option value="Express">Express</option>
+                <option value="Shatabdi">Shatabdi</option>
+                <option value="Vande Bharat">Vande Bharat</option>
+                <option value="Rajdhani">Rajdhani</option>
+                <option value="Duronto">Duronto</option>
+                <option value="Mail">Mail</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="trainActive">Status</label>
+              <select id="trainActive">
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Train Changes</button>
+        </form>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="card-title mb-2">Route Stops</h2>
+          <form id="route-form" class="grid-2 mb-2">
+            <div class="form-group"><label>Station</label><select id="routeStationId" required></select></div>
+            <div class="form-group"><label>Stop #</label><input type="number" id="stopNumber" min="1" value="1" required></div>
+            <div class="form-group"><label>Arrival</label><input type="time" id="arrivalTime"></div>
+            <div class="form-group"><label>Departure</label><input type="time" id="departureTime"></div>
+            <div class="form-group"><label>Day #</label><input type="number" id="dayNumber" min="1" value="1" required></div>
+            <div class="form-group" style="justify-content:flex-end;"><button type="submit" class="btn btn-navy btn-sm">Add Stop</button></div>
+          </form>
+          <div class="table-wrap">
+            <table><thead><tr><th>Stop</th><th>Station</th><th>Arr / Dep</th><th></th></tr></thead><tbody id="routes-tbody"></tbody></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title mb-2">Coaches &amp; Seats</h2>
+          <form id="coach-form" class="grid-3 mb-2">
+            <div class="form-group"><label>Coach No.</label><input type="text" id="coachNumber" placeholder="e.g., B2" required></div>
+            <div class="form-group">
+              <label>Class</label>
+              <select id="coachType">
+                <option value="SL">SL</option>
+                <option value="3A">3A</option>
+                <option value="2A">2A</option>
+                <option value="1A">1A</option>
+                <option value="CC">CC</option>
+                <option value="EC">EC</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Seats</label><input type="number" id="totalSeats" min="1" max="100" value="12" required></div>
+            <button type="submit" class="btn btn-navy btn-sm">Add Coach</button>
+          </form>
+          <div class="table-wrap">
+            <table><thead><tr><th>Coach</th><th>Class</th><th>Seats</th><th></th></tr></thead><tbody id="coaches-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('trains');
+
+      const trainId = Number(new URLSearchParams(window.location.search).get('id'));
+      if (!trainId) {
+        AuthUI.showFormAlert('edit-alert', 'Missing train ID.', 'error');
+        return;
+      }
+
+      await RailApp.populateStationsDropdown(['routeStationId']);
+
+      async function loadDetails() {
+        try {
+          const res = await RailApp.api(`api/trains/details?trainId=${trainId}`);
+          const d = res.data;
+          document.getElementById('edit-heading').textContent = `Edit Train: ${d.train.trainNumber} — ${d.train.trainName}`;
+          document.getElementById('trainNumber').value = d.train.trainNumber;
+          document.getElementById('trainName').value = d.train.trainName;
+          document.getElementById('trainType').value = d.train.trainType;
+          document.getElementById('trainActive').value = String(d.train.active);
+
+          document.getElementById('routes-tbody').innerHTML = (d.routes || []).map(r => `
+            <tr>
+              <td>#${r.stopNumber} (D${r.dayNumber})</td>
+              <td>${RailApp.escapeHtml(r.stationCode)} — ${RailApp.escapeHtml(r.stationName)}</td>
+              <td>${RailApp.escapeHtml(r.arrivalTime || '--')} / ${RailApp.escapeHtml(r.departureTime || '--')}</td>
+              <td><button type="button" class="btn btn-danger btn-sm del-route" data-id="${r.routeId}">Remove</button></td>
+            </tr>`).join('') || '<tr><td colspan="4" class="muted">No stops defined.</td></tr>';
+
+          document.getElementById('coaches-tbody').innerHTML = (d.coaches || []).map(c => `
+            <tr>
+              <td><strong>${RailApp.escapeHtml(c.coachNumber)}</strong></td>
+              <td>${RailApp.escapeHtml(c.coachType)}</td>
+              <td>${c.totalSeats}</td>
+              <td><button type="button" class="btn btn-danger btn-sm del-coach" data-id="${c.coachId}">Delete</button></td>
+            </tr>`).join('') || '<tr><td colspan="4" class="muted">No coaches defined.</td></tr>';
+
+          document.querySelectorAll('.del-route').forEach(b => b.onclick = async () => {
+            await RailApp.api(`api/trains/routes?id=${b.dataset.id}`, { method: 'DELETE' });
+            RailApp.toast('Route stop removed.', 'success');
+            loadDetails();
+          });
+          document.querySelectorAll('.del-coach').forEach(b => b.onclick = async () => {
+            try {
+              await RailApp.api(`api/trains/coaches?id=${b.dataset.id}`, { method: 'DELETE' });
+              RailApp.toast('Coach deleted.', 'success');
+              loadDetails();
+            } catch (err) {
+              RailApp.toast(err.message, 'error');
+            }
+          });
+        } catch (err) {
+          AuthUI.showFormAlert('edit-alert', err.message, 'error');
+        }
+      }
+
+      document.getElementById('edit-train-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await RailApp.api('api/admin/trains/update', {
+            method: 'POST',
+            body: {
+              trainId,
+              trainNumber: document.getElementById('trainNumber').value.trim(),
+              trainName: document.getElementById('trainName').value.trim(),
+              trainType: document.getElementById('trainType').value,
+              active: document.getElementById('trainActive').value === 'true'
+            }
+          });
+          RailApp.toast('Train updated successfully!', 'success');
+          loadDetails();
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('route-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await RailApp.api('api/trains/routes', {
+            method: 'POST',
+            body: {
+              trainId,
+              stationId: Number(document.getElementById('routeStationId').value),
+              stopNumber: Number(document.getElementById('stopNumber').value),
+              arrivalTime: document.getElementById('arrivalTime').value || null,
+              departureTime: document.getElementById('departureTime').value || null,
+              dayNumber: Number(document.getElementById('dayNumber').value)
+            }
+          });
+          RailApp.toast('Route stop added.', 'success');
+          loadDetails();
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('coach-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await RailApp.api('api/trains/coaches', {
+            method: 'POST',
+            body: {
+              trainId,
+              coachNumber: document.getElementById('coachNumber').value.trim(),
+              coachType: document.getElementById('coachType').value,
+              totalSeats: Number(document.getElementById('totalSeats').value)
+            }
+          });
+          RailApp.toast('Coach & seats added.', 'success');
+          loadDetails();
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      });
+
+      await loadDetails();
+    });
+  </script>
+</body>
+</html>

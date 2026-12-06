@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cancellation &amp; Refund Management — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title" style="font-size:1.35rem;">Cancellation &amp; Refund Management</h1>
+            <p class="muted">Audit cancelled tickets, passenger details, cancellation dates, and refund statuses.</p>
+          </div>
+          <input type="text" id="can-search" placeholder="Search PNR, customer, or train..." style="max-width:260px;">
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>PNR</th>
+                <th>Passenger Details</th>
+                <th>Train Details</th>
+                <th>Cancellation Date</th>
+                <th>Refund / Charge</th>
+                <th>Status &amp; Txn ID</th>
+              </tr>
+            </thead>
+            <tbody id="cancellations-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="can-pagination"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('cancellations');
+
+      let allCans = [];
+      let page = 1;
+      const pageSize = 10;
+
+      async function loadCancellations() {
+        try {
+          const res = await RailApp.api('api/admin/cancellations');
+          allCans = res.data || [];
+          render();
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      }
+
+      function render() {
+        const q = document.getElementById('can-search').value.trim().toLowerCase();
+        const filtered = !q ? allCans : allCans.filter(c =>
+          (c.pnr || '').toLowerCase().includes(q) ||
+          (c.customerName || '').toLowerCase().includes(q) ||
+          (c.passengerDetails || '').toLowerCase().includes(q) ||
+          (c.trainNumber || '').toLowerCase().includes(q) ||
+          (c.trainName || '').toLowerCase().includes(q)
+        );
+        const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+        if (page > totalPages) page = totalPages;
+        const slice = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+        document.getElementById('cancellations-tbody').innerHTML = slice.map(c => `
+          <tr>
+            <td><strong>${RailApp.escapeHtml(c.pnr)}</strong><br>${RailApp.statusBadge(c.bookingStatus || 'CANCELLED')}</td>
+            <td><strong>${RailApp.escapeHtml(c.customerName)}</strong><br><small class="muted">${RailApp.escapeHtml(c.passengerDetails || '-')}</small></td>
+            <td>${RailApp.escapeHtml(c.trainNumber)} — ${RailApp.escapeHtml(c.trainName)}<br><small class="muted">${RailApp.escapeHtml(c.sourceCode)} &rarr; ${RailApp.escapeHtml(c.destinationCode)} (${RailApp.escapeHtml(c.journeyDate)})</small></td>
+            <td><small>${RailApp.escapeHtml(c.cancellationDate || '-')}</small><br><small class="muted">${RailApp.escapeHtml(c.cancellationReason || '-')}</small></td>
+            <td>
+              <strong style="color:var(--success);">${RailApp.formatCurrency(c.refundAmount)}</strong><br>
+              <small class="muted">Charge: ${RailApp.formatCurrency(c.cancellationCharge ?? 0)}</small>
+            </td>
+            <td>
+              ${RailApp.statusBadge(c.refundStatus || 'SUCCESS')}<br>
+              <small><code>${RailApp.escapeHtml(c.refundTransactionId || '-')}</code></small>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;">No cancellations found.</td></tr>';
+
+        document.getElementById('can-pagination').innerHTML = `
+          <span class="muted">Page ${page} of ${totalPages} (${filtered.length} records)</span>
+          <button type="button" class="btn btn-outline btn-sm" ${page <= 1 ? 'disabled' : ''} id="prev-c">Prev</button>
+          <button type="button" class="btn btn-outline btn-sm" ${page >= totalPages ? 'disabled' : ''} id="next-c">Next</button>`;
+        document.getElementById('prev-c').onclick = () => { page--; render(); };
+        document.getElementById('next-c').onclick = () => { page++; render(); };
+      }
+
+      document.getElementById('can-search').addEventListener('input', () => { page = 1; render(); });
+      await loadCancellations();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd"
+         version="4.0">
+
+    <display-name>Railway Reservation Management System</display-name>
+
+    <listener>
+        <listener-class>util.AppStartupListener</listener-class>
+    </listener>
+
+    <welcome-file-list>
+        <welcome-file>index.html</welcome-file>
+    </welcome-file-list>
+
+    <session-config>
+        <session-timeout>30</session-timeout>
+        <cookie-config>
+            <http-only>true</http-only>
+        </cookie-config>
+    </session-config>
+
+    <servlet>
+        <servlet-name>AuthServlet</servlet-name>
+        <servlet-class>controller.AuthServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AuthServlet</servlet-name>
+        <url-pattern>/api/auth/*</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>StationServlet</servlet-name>
+        <servlet-class>controller.StationServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>StationServlet</servlet-name>
+        <url-pattern>/api/stations</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>TrainController</servlet-name>
+        <servlet-class>controller.TrainController</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>TrainController</servlet-name>
+        <url-pattern>/api/trains/*</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>TrainController</servlet-name>
+        <url-pattern>/api/trains</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>BookingController</servlet-name>
+        <servlet-class>controller.BookingController</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>BookingController</servlet-name>
+        <url-pattern>/api/bookings/*</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>BookingController</servlet-name>
+        <url-pattern>/api/bookings</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>AdminAuthServlet</servlet-name>
+        <servlet-class>controller.AdminAuthServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AdminAuthServlet</servlet-name>
+        <url-pattern>/api/admin/login</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>AdminServlet</servlet-name>
+        <servlet-class>controller.AdminServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>AdminServlet</servlet-name>
+        <url-pattern>/api/admin/*</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>PNRController</servlet-name>
+        <servlet-class>controller.PNRController</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>PNRController</servlet-name>
+        <url-pattern>/api/pnr/*</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>PNRController</servlet-name>
+        <url-pattern>/api/pnr</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>BookingHistoryController</servlet-name>
+        <servlet-class>controller.BookingHistoryController</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>BookingHistoryController</servlet-name>
+        <url-pattern>/api/history/*</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>BookingHistoryController</servlet-name>
+        <url-pattern>/api/history</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>CancellationController</servlet-name>
+        <servlet-class>controller.CancellationController</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>CancellationController</servlet-name>
+        <url-pattern>/api/cancellations/*</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>CancellationController</servlet-name>
+        <url-pattern>/api/cancellations</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>PaymentController</servlet-name>
+        <servlet-class>controller.PaymentController</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>PaymentController</servlet-name>
+        <url-pattern>/api/payments/*</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>PaymentController</servlet-name>
+        <url-pattern>/api/payments</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>TicketPdfController</servlet-name>
+        <servlet-class>controller.TicketPdfController</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>TicketPdfController</servlet-name>
+        <url-pattern>/api/tickets/pdf</url-pattern>
+    </servlet-mapping>
+
+</web-app>

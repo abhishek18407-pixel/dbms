@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Select Train &amp; Class — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:960px;">
+    <div class="step-progress">
+      <div class="step-pill active">1. Select Travel Class</div>
+      <div class="step-pill">2. Passenger Details &amp; Fare</div>
+      <div class="step-pill">3. Booking Confirmation</div>
+    </div>
+    <div id="booking-missing" class="card" style="display:none;">
+      <h1 class="card-title">No Train Selected</h1>
+      <p class="muted mt-1">Please search for a train and select a route first.</p>
+      <a href="search-trains.html" class="btn btn-primary mt-2">Search Trains</a>
+    </div>
+
+    <div id="booking-step1" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="badge badge-info" id="sel-train-type">TRAIN</span>
+            <h1 class="card-title mt-1" style="font-size:1.4rem;" id="sel-train-title">Train Summary</h1>
+          </div>
+          <div id="sel-sched-status"></div>
+        </div>
+
+        <div class="train-timings">
+          <div class="time-block">
+            <strong id="sel-dep-time">--:--</strong>
+            <span id="sel-src-label">Source</span>
+          </div>
+          <div class="muted" style="text-align:center;">
+            <div id="sel-duration">&mdash;</div>
+            <small>Journey Date: <strong id="sel-date"></strong></small>
+          </div>
+          <div class="time-block">
+            <strong id="sel-arr-time">--:--</strong>
+            <span id="sel-dst-label">Destination</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Step 1: Choose Travel Class (Live MySQL Seat Availability)</h2>
+          <button type="button" class="btn btn-outline btn-sm" id="refresh-classes-btn">Refresh Availability</button>
+        </div>
+
+        <div id="classes-alert" class="form-alert" role="alert"></div>
+        <div class="class-grid" id="classes-grid"></div>
+
+        <div class="flex-between mt-2">
+          <a href="search-trains.html" class="btn btn-outline">&larr; Back to Search</a>
+          <button type="button" class="btn btn-primary" id="proceed-passengers-btn" disabled>
+            Continue to Passenger Details &rarr;
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/train-search.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth();
+      if (!user) return;
+      RailApp.renderNavbar(user, 'trains');
+
+      const params = new URLSearchParams(window.location.search);
+      const scheduleId = Number(params.get('scheduleId'));
+      const sourceId = Number(params.get('sourceId'));
+      const destId = Number(params.get('destId'));
+      let selectedCoachType = params.get('coachType') || '';
+
+      if (!scheduleId || !sourceId || !destId) {
+        document.getElementById('booking-missing').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('booking-step1').style.display = 'block';
+      let trainData = null;
+      let classList = [];
+
+      async function loadScheduleDetails() {
+        AuthUI.showFormAlert('classes-alert', '');
+        try {
+          const res = await RailApp.api(
+            `api/bookings/schedule-info?scheduleId=${scheduleId}&sourceId=${sourceId}&destId=${destId}`
+          );
+          trainData = res.data.train;
+          classList = res.data.classes || [];
+
+          document.getElementById('sel-train-type').textContent = trainData.trainType;
+          document.getElementById('sel-train-title').textContent = `${trainData.trainNumber} — ${trainData.trainName}`;
+          document.getElementById('sel-sched-status').innerHTML = RailApp.statusBadge(trainData.scheduleStatus);
+          document.getElementById('sel-dep-time').textContent = trainData.departureTime;
+          document.getElementById('sel-src-label').textContent = `${trainData.sourceCode} — ${trainData.sourceName}`;
+          document.getElementById('sel-arr-time').textContent = trainData.arrivalTime;
+          document.getElementById('sel-dst-label').textContent = `${trainData.destinationCode} — ${trainData.destinationName}`;
+          document.getElementById('sel-duration').textContent = `— ${trainData.durationFormatted} —`;
+          document.getElementById('sel-date').textContent = trainData.journeyDate;
+
+          renderClasses();
+        } catch (err) {
+          AuthUI.showFormAlert('classes-alert', err.message, 'error');
+          RailApp.toast(err.message, 'error');
+        }
+      }
+
+      function renderClasses() {
+        const grid = document.getElementById('classes-grid');
+        const btn = document.getElementById('proceed-passengers-btn');
+
+        if (classList.length === 0) {
+          grid.innerHTML = '<p class="muted">No coaches configured for this train.</p>';
+          btn.disabled = true;
+          return;
+        }
+
+        if (!selectedCoachType || !classList.some(c => c.coachType === selectedCoachType && c.availableSeats > 0)) {
+          const firstAvail = classList.find(c => c.availableSeats > 0);
+          selectedCoachType = firstAvail ? firstAvail.coachType : '';
+        }
+
+        grid.innerHTML = classList.map(c => {
+          const isSelected = c.coachType === selectedCoachType;
+          const disabled = c.availableSeats <= 0;
+          return `
+            <button type="button" class="class-box class-select-card"
+                    data-type="${RailApp.escapeHtml(c.coachType)}"
+                    ${disabled ? 'disabled' : ''}
+                    style="text-align:left;cursor:${disabled ? 'not-allowed' : 'pointer'};border:${isSelected ? '2px solid var(--accent)' : '1px solid #cbd5e1'};background:${isSelected ? '#fff7ed' : '#f8fafc'};opacity:${disabled ? '0.55' : '1'};">
+              <div class="flex-between" style="width:100%;">
+                <strong>${RailApp.escapeHtml(c.coachType)}</strong>
+                <strong>${RailApp.formatCurrency(c.fare)}</strong>
+              </div>
+              <div class="mt-1">${TrainSearchUI.availabilityBadge(c.bookingStatus)}</div>
+              <span class="muted">Available: ${c.availableSeats} / ${c.totalSeats}</span>
+            </button>`;
+        }).join('');
+
+        grid.querySelectorAll('.class-select-card').forEach(card => {
+          card.addEventListener('click', () => {
+            selectedCoachType = card.dataset.type;
+            renderClasses();
+          });
+        });
+
+        const chosen = classList.find(c => c.coachType === selectedCoachType && c.availableSeats > 0);
+        btn.disabled = !chosen;
+      }
+
+      document.getElementById('refresh-classes-btn').addEventListener('click', loadScheduleDetails);
+
+      document.getElementById('proceed-passengers-btn').addEventListener('click', () => {
+        const chosen = classList.find(c => c.coachType === selectedCoachType && c.availableSeats > 0);
+        if (!chosen || !trainData) {
+          RailApp.toast('Please select an available travel class.', 'error');
+          return;
+        }
+        const nextUrl = `passenger-details.html?scheduleId=${scheduleId}&sourceId=${sourceId}&destId=${destId}&coachType=${encodeURIComponent(chosen.coachType)}`;
+        window.location.href = nextUrl;
+      });
+
+      await loadScheduleDetails();
+    });
+  </script>
+</body>
+</html>

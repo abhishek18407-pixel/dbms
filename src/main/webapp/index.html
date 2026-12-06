@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RailReserve India — Railway Reservation Management System</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <section class="hero">
+    <div class="hero-grid">
+      <div>
+        <h1>Fast, Reliable Indian Railway Ticket Reservation</h1>
+        <p>Search trains across major Indian corridors, check live class-wise seat availability, reserve seats with transactional locking, and manage your PNR online.</p>
+        <div class="card" style="color:var(--text);">
+          <div class="card-header" style="margin-bottom:12px;">
+            <h2 class="card-title">Search Trains</h2>
+            <button type="button" class="btn btn-outline btn-sm" id="hero-swap-btn">&harr; Swap</button>
+          </div>
+          <form id="hero-search-form" novalidate>
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="srcStation">From Station</label>
+                <select id="srcStation" required></select>
+              </div>
+              <div class="form-group">
+                <label for="dstStation">To Station</label>
+                <select id="dstStation" required></select>
+              </div>
+              <div class="form-group">
+                <label for="journeyDate">Journey Date</label>
+                <input type="date" id="journeyDate" required>
+              </div>
+            </div>
+            <div class="flex-between mt-1">
+              <span class="muted">Live MySQL seat availability &amp; route validation</span>
+              <button type="submit" class="btn btn-primary">Search Trains</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <img src="images/train-hero.svg" alt="Express Train Illustration" class="hero-img">
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <!-- Quick PNR + Popular Routes -->
+    <div class="grid-3" style="grid-template-columns:1fr 2fr;">
+      <div class="card">
+        <h2 class="card-title">Instant PNR Status</h2>
+        <p class="muted mt-1">Enter your 10-digit PNR to view train info, allocated coach &amp; berth, and current booking status.</p>
+        <form id="quick-pnr-form" class="mt-2" novalidate>
+          <div class="form-group">
+            <label for="quickPnrInput">PNR Number</label>
+            <input type="text" id="quickPnrInput" placeholder="e.g., PNR8492014" required>
+          </div>
+          <button type="submit" class="btn btn-navy" style="width:100%;">Check PNR Status</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Popular Railway Corridors</h2>
+          <a href="search-trains.html" class="muted">All Stations &rarr;</a>
+        </div>
+        <div class="grid-3" id="corridors-grid"></div>
+      </div>
+    </div>
+
+    <!-- Features Section -->
+    <section class="mt-2 mb-2" id="features">
+      <h2 class="section-heading">Platform Features</h2>
+      <p class="muted mb-2">Engineered for accuracy, concurrency safety, and effortless passenger workflows.</p>
+      <div class="grid-4">
+        <div class="feature-card">
+          <div class="feature-icon">1</div>
+          <h3 class="card-title">Smart Route Search</h3>
+          <p class="muted">Finds trains only where the source stop precedes the destination stop, with live class fares.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">2</div>
+          <h3 class="card-title">Zero Double-Booking</h3>
+          <p class="muted">MySQL InnoDB <code>SELECT ... FOR UPDATE</code> transactions and unique seat locks prevent overbooking.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">3</div>
+          <h3 class="card-title">Berth Preferences</h3>
+          <p class="muted">Add up to 6 passengers per ticket with optional berth preference matching across coaches.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">4</div>
+          <h3 class="card-title">10-Digit PNR &amp; Cancel</h3>
+          <p class="muted">Track bookings via unique 10-digit PNRs and cancel eligible tickets with instant seat restoration.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- About Section -->
+    <section class="card mt-2" id="about">
+      <div class="grid-2" style="align-items:center;">
+        <div>
+          <h2 class="section-heading">About RailReserve India</h2>
+          <p class="muted mt-1">
+            RailReserve India is a full-stack Railway Reservation Management System built using
+            <strong>Java Servlets</strong>, <strong>JDBC</strong> (`PreparedStatement`), <strong>MySQL InnoDB</strong> (normalized to 3NF),
+            <strong>BCrypt</strong> password security, and responsive <strong>HTML5, CSS3 &amp; Vanilla JavaScript</strong>.
+          </p>
+          <p class="muted mt-1">
+            Every booking, seat allocation, PNR enquiry, and ticket cancellation operates against live relational database transactions.
+          </p>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;">
+          <a href="register.html" class="btn btn-primary">Register as Passenger</a>
+          <a href="login.html" class="btn btn-outline">Passenger / Admin Login</a>
+          <a href="search-trains.html" class="btn btn-navy">Search Trains</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/train-search.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

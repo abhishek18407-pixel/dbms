@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passenger Details &amp; Booking Summary — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container">
+    <div class="step-progress">
+      <div class="step-pill done">1. Select Travel Class</div>
+      <div class="step-pill active">2. Passenger Details &amp; Fare</div>
+      <div class="step-pill">3. Booking Confirmation</div>
+    </div>
+
+    <div id="missing-selection" class="card" style="display:none;">
+      <h1 class="card-title">Missing Booking Details</h1>
+      <p class="muted mt-1">Please select a train and travel class before entering passenger details.</p>
+      <a href="search-trains.html" class="btn btn-primary mt-2">Go to Train Search</a>
+    </div>
+
+    <div id="passenger-flow" class="grid-2" style="grid-template-columns:1.35fr 0.65fr;display:none;">
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h1 class="card-title" style="font-size:1.3rem;" id="pax-train-title">Train Summary</h1>
+              <p class="muted mt-1" id="pax-route-meta"></p>
+            </div>
+            <div style="text-align:right;">
+              <span class="badge badge-info" id="pax-class-badge"></span>
+              <div class="muted mt-1" id="pax-avail-badge">Checking seats...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Step 2: Enter Passenger Details (Max 6)</h2>
+            <button type="button" class="btn btn-outline btn-sm" id="add-passenger-btn">+ Add Passenger</button>
+          </div>
+
+          <div id="pax-alert" class="form-alert" role="alert"></div>
+          <div id="passengers-container"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="position:sticky;top:86px;">
+          <h2 class="card-title mb-2">Server-Calculated Fare Breakdown</h2>
+          <div class="flex-between mb-2">
+            <span class="muted">Travel Class</span>
+            <strong id="sum-class">-</strong>
+          </div>
+          <div class="flex-between mb-2">
+            <span class="muted">Base Fare / Passenger</span>
+            <strong id="fare-per-pax">₹0.00</strong>
+          </div>
+          <div class="flex-between mb-2">
+            <span class="muted">Passengers</span>
+            <strong id="pax-count">1</strong>
+          </div>
+          <div class="flex-between mb-2">
+            <span class="muted">Base Fare Total</span>
+            <strong id="base-fare-total">₹0.00</strong>
+          </div>
+          <div class="flex-between mb-2">
+            <span class="muted">Reservation Charges</span>
+            <strong id="res-charges-total">₹0.00</strong>
+          </div>
+          <div class="flex-between mb-2">
+            <span class="muted">Convenience Fee</span>
+            <strong id="conv-fee">₹0.00</strong>
+          </div>
+          <div class="flex-between mb-2">
+            <span class="muted">GST (5% AC)</span>
+            <strong id="gst-amount">₹0.00</strong>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
+          <div class="flex-between mb-2" style="font-size:1.2rem;">
+            <strong>Total Fare</strong>
+            <strong style="color:var(--navy-800);" id="total-fare">₹0.00</strong>
+          </div>
+
+          <button type="button" class="btn btn-primary" id="review-booking-btn" style="width:100%;">
+            Review Booking Summary
+          </button>
+          <a id="back-to-class-link" href="booking.html" class="btn btn-outline mt-1" style="width:100%;">
+            &larr; Change Travel Class
+          </a>
+
+          <p class="muted mt-2" style="font-size:0.78rem;">
+            Fares and seat availability are always re-calculated and locked on the server inside a MySQL transaction.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="summary-modal">
+    <div class="modal-box">
+      <div class="card-header">
+        <h2 class="card-title" style="font-size:1.25rem;">Booking Summary — Confirm Details</h2>
+        <button type="button" class="btn btn-outline btn-sm" id="summary-close-btn">Edit</button>
+      </div>
+      <div id="summary-train-info" class="mb-2"></div>
+      <div class="table-wrap mb-2">
+        <table>
+          <thead><tr><th>#</th><th>Passenger</th><th>Age</th><th>Gender</th><th>Berth Pref.</th></tr></thead>
+          <tbody id="summary-pax-tbody"></tbody>
+        </table>
+      </div>
+      <div id="summary-fare-box" class="class-box" style="width:100%;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="final-confirm-btn" style="width:100%;">
+          Confirm &amp; Book Ticket
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/passenger-details.js"></script>
+</body>
+</html>

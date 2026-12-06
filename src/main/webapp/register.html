@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="auth-wrapper">
+    <div class="card">
+      <h1 class="card-title" style="font-size:1.45rem;">Create Passenger Account</h1>
+      <p class="muted mt-1 mb-2">Register once to search trains, book tickets, and track PNRs.</p>
+
+      <div id="register-alert" class="form-alert" role="alert"></div>
+
+      <form id="register-form" novalidate>
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" placeholder="e.g., Arjun Verma" autocomplete="name" required>
+          <span class="field-error" id="name-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" placeholder="arjun@example.com" autocomplete="email" required>
+          <span class="field-error" id="email-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="phone">Phone Number</label>
+          <input type="tel" id="phone" placeholder="10-digit mobile number" autocomplete="tel" required>
+          <span class="field-error" id="phone-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="password-field">
+            <input type="password" id="password" placeholder="Minimum 6 characters" autocomplete="new-password" required>
+            <button type="button" class="toggle-password" data-target="password" aria-label="Show password">Show</button>
+          </div>
+          <span class="field-error" id="password-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword">Confirm Password</label>
+          <div class="password-field">
+            <input type="password" id="confirmPassword" placeholder="Re-enter password" autocomplete="new-password" required>
+            <button type="button" class="toggle-password" data-target="confirmPassword" aria-label="Show password">Show</button>
+          </div>
+          <span class="field-error" id="confirmPassword-error"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+      </form>
+
+      <p class="muted mt-2" style="text-align:center;">
+        Already registered? <a href="login.html">Sign in here</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const existing = await RailApp.getSession(true);
+      if (existing) {
+        window.location.href = existing.role === 'ADMIN' ? 'admin-dashboard.html' : 'dashboard.html';
+        return;
+      }
+      RailApp.renderNavbar(null, 'register');
+      AuthUI.bindPasswordToggles();
+
+      ['name', 'email', 'phone', 'password', 'confirmPassword'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => AuthUI.setFieldError(id, ''));
+      });
+
+      document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        AuthUI.showFormAlert('register-alert', '');
+
+        const name = document.getElementById('name').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const password = document.getElementById('password').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+
+        let valid = true;
+        if (!name || name.length < 2) {
+          AuthUI.setFieldError('name', 'Full name must be at least 2 characters.');
+          valid = false;
+        }
+        if (!email) {
+          AuthUI.setFieldError('email', 'Email address is required.');
+          valid = false;
+        } else if (!AuthUI.validateEmail(email)) {
+          AuthUI.setFieldError('email', 'Enter a valid email address.');
+          valid = false;
+        }
+        if (!phone) {
+          AuthUI.setFieldError('phone', 'Phone number is required.');
+          valid = false;
+        } else if (!AuthUI.validatePhone(phone)) {
+          AuthUI.setFieldError('phone', 'Phone number must be 10 to 15 digits.');
+          valid = false;
+        }
+        if (!password || password.length < 6) {
+          AuthUI.setFieldError('password', 'Password must be at least 6 characters.');
+          valid = false;
+        }
+        if (!confirmPassword) {
+          AuthUI.setFieldError('confirmPassword', 'Please confirm your password.');
+          valid = false;
+        } else if (password !== confirmPassword) {
+          AuthUI.setFieldError('confirmPassword', 'Passwords do not match.');
+          valid = false;
+        }
+
+        if (!valid) return;
+
+        try {
+          await RailApp.api('api/auth/register', {
+            method: 'POST',
+            body: { name, email, phone, password, confirmPassword }
+          });
+          AuthUI.showFormAlert('register-alert', 'Registration successful! Redirecting to dashboard...', 'success');
+          RailApp.toast('Account created successfully!', 'success');
+          setTimeout(() => { window.location.href = 'dashboard.html'; }, 400);
+        } catch (err) {
+          AuthUI.showFormAlert('register-alert', err.message, 'error');
+          RailApp.toast(err.message, 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Confirmation — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:920px;">
+    <div class="step-progress">
+      <div class="step-pill done">1. Select Travel Class</div>
+      <div class="step-pill done">2. Passenger Details &amp; Fare</div>
+      <div class="step-pill active">3. Booking Confirmation</div>
+    </div>
+    <div id="confirm-alert" class="form-alert" role="alert"></div>
+
+    <div id="confirmation-card" class="card" style="display:none;">
+      <div class="card-header">
+        <div>
+          <span class="badge badge-success">BOOKING CONFIRMED</span>
+          <h1 class="card-title mt-1" style="font-size:1.55rem;" id="conf-pnr">PNR</h1>
+          <p class="muted" id="conf-booked-at"></p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">Print Ticket</button>
+          <a href="my-bookings.html" class="btn btn-navy btn-sm">My Bookings</a>
+          <a href="search-trains.html" class="btn btn-primary btn-sm">Book Another</a>
+        </div>
+      </div>
+
+      <div class="grid-3 mb-2">
+        <div class="class-box">
+          <span class="muted">Train</span>
+          <strong id="conf-train">-</strong>
+          <small class="muted" id="conf-train-type"></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Route &amp; Timings</span>
+          <strong id="conf-route">-</strong>
+          <small class="muted" id="conf-timings"></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Journey Date &amp; Fare</span>
+          <strong id="conf-date">-</strong>
+          <small class="muted" id="conf-fare"></small>
+        </div>
+      </div>
+
+      <h2 class="card-title mb-1">Allocated Seats &amp; Passenger List</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Passenger Name</th>
+              <th>Age</th>
+              <th>Gender</th>
+              <th>Coach</th>
+              <th>Seat No.</th>
+              <th>Seat / Berth Type</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="conf-pax-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth();
+      if (!user) return;
+      RailApp.renderNavbar(user, 'bookings');
+
+      const pnr = new URLSearchParams(window.location.search).get('pnr');
+      if (!pnr) {
+        AuthUI.showFormAlert('confirm-alert', 'Missing booking reference (PNR).', 'error');
+        return;
+      }
+
+      try {
+        const res = await RailApp.api(`api/bookings/pnr?pnr=${encodeURIComponent(pnr)}`);
+        const b = res.data;
+
+        document.getElementById('confirmation-card').style.display = 'block';
+        document.getElementById('conf-pnr').textContent = `Booking Reference (PNR): ${b.pnr}`;
+        document.getElementById('conf-booked-at').textContent = `Booked by ${b.bookedByName} (${b.bookedByEmail})`;
+        document.getElementById('conf-train').textContent = `${b.trainNumber} — ${b.trainName}`;
+        document.getElementById('conf-train-type').textContent = `${b.trainType} (${b.scheduleStatus})`;
+        document.getElementById('conf-route').textContent = `${b.sourceCode} → ${b.destinationCode}`;
+        document.getElementById('conf-timings').textContent = `Dep ${b.departureTime} • Arr ${b.arrivalTime}`;
+        document.getElementById('conf-date').textContent = b.journeyDate;
+        document.getElementById('conf-fare').textContent = `Total Fare: ${RailApp.formatCurrency(b.totalFare)}`;
+
+        document.getElementById('conf-pax-tbody').innerHTML = (b.passengers || []).map((p, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${RailApp.escapeHtml(p.passengerName)}</strong></td>
+            <td>${p.age}</td>
+            <td>${RailApp.escapeHtml(p.gender)}</td>
+            <td>${RailApp.escapeHtml(p.coachNumber || '-')} (${RailApp.escapeHtml(p.coachType || '-')})</td>
+            <td><strong>${p.seatNumber ?? '-'}</strong></td>
+            <td>${RailApp.escapeHtml(p.seatType || '-')}</td>
+            <td>${RailApp.statusBadge(p.reservationStatus)}</td>
+          </tr>`).join('');
+      } catch (err) {
+        AuthUI.showFormAlert('confirm-alert', err.message, 'error');
+        RailApp.toast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>

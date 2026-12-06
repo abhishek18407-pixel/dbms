@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Bookings, Cancellations &amp; Payments — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-label">Passenger Menu</div>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="search-trains.html">Search Trains</a>
+      <a href="my-bookings.html" class="active">My Bookings</a>
+      <a href="pnr-status.html">PNR Status</a>
+      <a href="profile.html">My Profile</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="flex-between mb-2">
+        <div>
+          <h1 style="font-size:1.55rem;color:var(--navy-800);">My Bookings, Cancellations &amp; Payments</h1>
+          <p class="muted">Manage upcoming trips, cancel eligible bookings, track refunds, and review payment history.</p>
+        </div>
+        <a href="search-trains.html" class="btn btn-primary btn-sm">+ Book New Ticket</a>
+      </div>
+
+      <div class="card">
+        <div class="tabs-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="upcoming">
+            Upcoming / Pending <span class="badge badge-success" id="cnt-upcoming">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="completed">
+            Completed <span class="badge badge-info" id="cnt-completed">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="cancelled">
+            Cancellation History <span class="badge badge-danger" id="cnt-cancelled">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="payments">
+            Payment History <span class="badge badge-info" id="cnt-payments">0</span>
+          </button>
+        </div>
+
+        <div class="table-wrap" id="bookings-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>PNR</th>
+                <th>Train &amp; Route</th>
+                <th>Passengers</th>
+                <th>Journey Date</th>
+                <th>Fare</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap" id="cancellations-table-wrap" style="display:none;">
+          <table>
+            <thead>
+              <tr>
+                <th>PNR</th>
+                <th>Train &amp; Journey</th>
+                <th>Cancelled On</th>
+                <th>Charges / Refund</th>
+                <th>Refund Txn &amp; Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="cancellations-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap" id="payments-table-wrap" style="display:none;">
+          <table>
+            <thead>
+              <tr>
+                <th>Transaction ID</th>
+                <th>PNR</th>
+                <th>Train &amp; Date</th>
+                <th>Method</th>
+                <th>Amount</th>
+                <th>Payment Status</th>
+                <th>Date</th>
+                <th>Ticket</th>
+              </tr>
+            </thead>
+            <tbody id="payments-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/my-bookings.js"></script>
+</body>
+</html>

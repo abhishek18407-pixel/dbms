@@ -1,0 +1,60 @@
+# Compiled Java & Packaging Output
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+hs_err_pid*
+
+# Maven / Gradle Build Directories
+target/
+build/
+out/
+.mvn/timing.properties
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+
+# Database Credentials & Sensitive Local Config
+db.properties
+src/main/resources/db.properties
+*credentials*
+*secret*
+*.pem
+*.key
+*.p12
+*.jks
+
+# Environment Files
+.env
+.env.*
+!.env.example
+
+# Logs & Temp Files
+*.log
+logs/
+tmp/
+temp/
+
+# IDE & Editor Files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+.metadata/
+bin/
+
+# OS Generated Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~

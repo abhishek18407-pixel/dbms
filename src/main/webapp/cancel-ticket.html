@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cancel Ticket &amp; Refund — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:880px;">
+    <div id="cancel-alert" class="form-alert" role="alert"></div>
+
+    <div id="cancel-review-card" class="card" style="display:none;">
+      <div class="card-header">
+        <div>
+          <h1 class="card-title" style="font-size:1.4rem;">Cancel Ticket &amp; Refund Preview</h1>
+          <p class="muted" id="can-pnr-subtitle"></p>
+        </div>
+        <a href="my-bookings.html" class="btn btn-outline btn-sm">&larr; Back to My Bookings</a>
+      </div>
+
+      <div class="grid-3 mb-2">
+        <div class="class-box">
+          <span class="muted">Train &amp; Class</span>
+          <strong id="can-train">-</strong>
+          <small class="muted" id="can-class"></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Route &amp; Journey Date</span>
+          <strong id="can-route">-</strong>
+          <small class="muted" id="can-date"></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Paid &amp; Charges</span>
+          <strong id="can-fare">-</strong>
+          <small style="color:var(--success);font-weight:700;" id="can-refund">-</small>
+        </div>
+      </div>
+
+      <div class="mb-2">
+        <strong style="font-size:0.9rem;">Passengers &amp; Seats to be Released:</strong>
+        <ul id="can-pax-list" class="muted mt-1" style="padding-left:20px;"></ul>
+      </div>
+
+      <div class="mb-2" style="background:#f8fafc;border:1px solid var(--border);padding:12px 16px;border-radius:8px;font-size:0.88rem;">
+        <strong>Cancellation Policy:</strong> <span id="can-policy" class="muted"></span>
+      </div>
+
+      <div id="can-elig-banner" class="form-alert"></div>
+
+      <form id="cancel-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="cancelReason">Reason for Cancellation</label>
+            <input type="text" id="cancelReason" value="Change in travel plans" placeholder="Enter reason (optional)">
+          </div>
+          <div class="form-group">
+            <label for="refundOutcome">Simulated Refund Outcome (Test Mode)</label>
+            <select id="refundOutcome">
+              <option value="SUCCESS">Simulate Refund Success</option>
+              <option value="PENDING">Simulate Refund Pending</option>
+              <option value="FAILED">Simulate Refund Failure</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-danger" id="submit-cancel-btn">Confirm Ticket Cancellation</button>
+      </form>
+    </div>
+
+    <div id="cancel-confirmation-card" class="card" style="display:none;">
+      <span class="badge badge-danger">TICKET CANCELLED</span>
+      <h2 class="card-title mt-1" style="font-size:1.45rem;" id="done-pnr">Cancellation Confirmed</h2>
+      <p class="muted mt-1" id="done-timestamp"></p>
+      <div class="mt-2" id="done-summary"></div>
+      <div id="retry-refund-box" class="mt-2" style="display:none;background:var(--warning-bg);padding:12px 16px;border-radius:8px;">
+        <p class="mb-1"><strong>Simulated Refund is not yet complete.</strong> You can retry processing the refund now.</p>
+        <button type="button" class="btn btn-primary btn-sm" id="retry-refund-btn">Retry Simulated Refund</button>
+      </div>
+      <div class="mt-2" style="display:flex;gap:10px;">
+        <a href="my-bookings.html" class="btn btn-navy">Go to My Bookings</a>
+        <a href="search-trains.html" class="btn btn-primary">Book New Ticket</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/cancel-ticket.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Schedules — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="card">
+        <div class="card-header">
+          <h1 class="card-title" style="font-size:1.3rem;" id="sched-form-title">Add Train Schedule</h1>
+          <button type="button" class="btn btn-outline btn-sm" id="reset-sched-btn" style="display:none;">Cancel Edit</button>
+        </div>
+
+        <form id="schedule-form">
+          <input type="hidden" id="editScheduleId">
+          <div class="grid-4">
+            <div class="form-group">
+              <label for="trainId">Train</label>
+              <select id="trainId" required></select>
+            </div>
+            <div class="form-group">
+              <label for="journeyDate">Journey Date</label>
+              <input type="date" id="journeyDate" required>
+            </div>
+            <div class="form-group">
+              <label for="scheduleStatus">Schedule Status</label>
+              <select id="scheduleStatus" required>
+                <option value="ON_TIME">ON_TIME</option>
+                <option value="DELAYED">DELAYED</option>
+                <option value="CANCELLED">CANCELLED</option>
+                <option value="DEPARTED">DEPARTED</option>
+              </select>
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary" id="save-sched-btn">Add Schedule</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">All Train Schedules &amp; Seat Availability</h2>
+          <input type="text" id="sched-search" placeholder="Filter by train number, name, or date..." style="max-width:290px;">
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Train</th>
+                <th>Route</th>
+                <th>Dep / Arr</th>
+                <th>Journey Date</th>
+                <th>Seats (Avail / Total)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="schedules-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="sched-pagination"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('schedules');
+
+      document.getElementById('journeyDate').value = RailApp.tomorrowIso();
+
+      let allSchedules = [];
+      let page = 1;
+      const pageSize = 10;
+
+      const trainsRes = await RailApp.api('api/admin/trains');
+      const trainSelect = document.getElementById('trainId');
+      trainSelect.innerHTML = (trainsRes.data || []).map(t =>
+        `<option value="${t.trainId}">${RailApp.escapeHtml(t.trainNumber)} — ${RailApp.escapeHtml(t.trainName)}</option>`
+      ).join('');
+
+      async function loadSchedules(q = '') {
+        const res = await RailApp.api(`api/admin/schedules?q=${encodeURIComponent(q)}`);
+        allSchedules = res.data || [];
+        render();
+      }
+
+      function render() {
+        const totalPages = Math.max(1, Math.ceil(allSchedules.length / pageSize));
+        if (page > totalPages) page = totalPages;
+        const slice = allSchedules.slice((page - 1) * pageSize, page * pageSize);
+
+        document.getElementById('schedules-tbody').innerHTML = slice.map(s => `
+          <tr>
+            <td>${s.scheduleId}</td>
+            <td><strong>${RailApp.escapeHtml(s.trainNumber)}</strong><br><small class="muted">${RailApp.escapeHtml(s.trainName)}</small></td>
+            <td>${RailApp.escapeHtml(s.sourceCode || '-')} &rarr; ${RailApp.escapeHtml(s.destinationCode || '-')}</td>
+            <td>${RailApp.escapeHtml(s.departureTime || '--:--')} / ${RailApp.escapeHtml(s.arrivalTime || '--:--')}</td>
+            <td><strong>${RailApp.escapeHtml(s.journeyDate)}</strong></td>
+            <td><strong>${s.availableSeats}</strong> / ${s.totalSeats}</td>
+            <td>${RailApp.statusBadge(s.scheduleStatus)}</td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm edit-sched" data-s='${RailApp.escapeHtml(JSON.stringify(s))}'>Edit</button>
+              <a href="edit-train.html?id=${s.trainId}" class="btn btn-outline btn-sm">Times/Coaches</a>
+              <button type="button" class="btn btn-danger btn-sm del-sched" data-id="${s.scheduleId}" data-label="${RailApp.escapeHtml(s.trainNumber + ' on ' + s.journeyDate)}">Delete</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="8" class="muted" style="text-align:center;">No schedules found.</td></tr>';
+
+        document.querySelectorAll('.edit-sched').forEach(b => b.onclick = () => {
+          const s = JSON.parse(b.dataset.s);
+          document.getElementById('editScheduleId').value = s.scheduleId;
+          document.getElementById('trainId').value = s.trainId;
+          document.getElementById('trainId').disabled = true;
+          document.getElementById('journeyDate').value = s.journeyDate;
+          document.getElementById('scheduleStatus').value = s.scheduleStatus;
+          document.getElementById('sched-form-title').textContent = `Update Schedule #${s.scheduleId} (${s.trainNumber})`;
+          document.getElementById('save-sched-btn').textContent = 'Update Schedule';
+          document.getElementById('reset-sched-btn').style.display = 'inline-flex';
+        });
+
+        document.querySelectorAll('.del-sched').forEach(b => b.onclick = async () => {
+          const ok = await RailApp.confirmDialog('Delete Schedule', `Delete schedule ${b.dataset.label}?`);
+          if (!ok) return;
+          try {
+            await RailApp.api('api/admin/schedules/delete', {
+              method: 'POST',
+              body: { scheduleId: Number(b.dataset.id) }
+            });
+            RailApp.toast('Schedule deleted.', 'success');
+            await loadSchedules(document.getElementById('sched-search').value.trim());
+          } catch (err) {
+            RailApp.toast(err.message, 'error');
+          }
+        });
+
+        document.getElementById('sched-pagination').innerHTML = `
+          <span class="muted">Page ${page} of ${totalPages} (${allSchedules.length} schedules)</span>
+          <button type="button" class="btn btn-outline btn-sm" ${page <= 1 ? 'disabled' : ''} id="prev-s">Prev</button>
+          <button type="button" class="btn btn-outline btn-sm" ${page >= totalPages ? 'disabled' : ''} id="next-s">Next</button>`;
+        document.getElementById('prev-s').onclick = () => { page--; render(); };
+        document.getElementById('next-s').onclick = () => { page++; render(); };
+      }
+
+      function resetForm() {
+        document.getElementById('schedule-form').reset();
+        document.getElementById('editScheduleId').value = '';
+        document.getElementById('trainId').disabled = false;
+        document.getElementById('journeyDate').value = RailApp.tomorrowIso();
+        document.getElementById('sched-form-title').textContent = 'Add Train Schedule';
+        document.getElementById('save-sched-btn').textContent = 'Add Schedule';
+        document.getElementById('reset-sched-btn').style.display = 'none';
+      }
+      document.getElementById('reset-sched-btn').onclick = resetForm;
+
+      let timer;
+      document.getElementById('sched-search').addEventListener('input', (e) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { page = 1; loadSchedules(e.target.value.trim()); }, 250);
+      });
+
+      document.getElementById('schedule-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editScheduleId').value;
+        try {
+          if (editId) {
+            await RailApp.api('api/admin/schedules/update', {
+              method: 'POST',
+              body: {
+                scheduleId: Number(editId),
+                journeyDate: document.getElementById('journeyDate').value,
+                scheduleStatus: document.getElementById('scheduleStatus').value
+              }
+            });
+            RailApp.toast('Schedule updated.', 'success');
+          } else {
+            await RailApp.api('api/admin/schedules/add', {
+              method: 'POST',
+              body: {
+                trainId: Number(document.getElementById('trainId').value),
+                journeyDate: document.getElementById('journeyDate').value,
+                scheduleStatus: document.getElementById('scheduleStatus').value
+              }
+            });
+            RailApp.toast('Schedule added.', 'success');
+          }
+          resetForm();
+          await loadSchedules(document.getElementById('sched-search').value.trim());
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      });
+
+      await loadSchedules();
+    });
+  </script>
+</body>
+</html>

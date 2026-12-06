@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Trains — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="flex-between mb-2">
+        <div>
+          <h1 style="font-size:1.5rem;color:var(--navy-800);">Train Management</h1>
+          <p class="muted">View, search, add, edit, or delete/deactivate trains.</p>
+        </div>
+        <a href="add-train.html" class="btn btn-primary">+ Add New Train</a>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">All Trains</h2>
+          <form id="train-search-form" style="display:flex;gap:8px;">
+            <input type="text" id="train-search-q" placeholder="Search by train number or name..." style="min-width:240px;">
+            <button type="submit" class="btn btn-navy btn-sm">Search</button>
+            <button type="button" class="btn btn-outline btn-sm" id="train-search-reset">Reset</button>
+          </form>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Number</th>
+                <th>Train Name</th>
+                <th>Source</th>
+                <th>Destination</th>
+                <th>Dep / Arr</th>
+                <th>Total Seats</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="trains-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="trains-pagination"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('trains');
+
+      let allTrains = [];
+      let page = 1;
+      const pageSize = 8;
+
+      async function loadTrains(query = '') {
+        try {
+          const res = await RailApp.api(`api/admin/trains?q=${encodeURIComponent(query)}`);
+          allTrains = res.data || [];
+          page = 1;
+          render();
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      }
+
+      function render() {
+        const totalPages = Math.max(1, Math.ceil(allTrains.length / pageSize));
+        if (page > totalPages) page = totalPages;
+        const slice = allTrains.slice((page - 1) * pageSize, page * pageSize);
+
+        document.getElementById('trains-tbody').innerHTML = slice.map(t => `
+          <tr>
+            <td>${t.trainId}</td>
+            <td><strong>${RailApp.escapeHtml(t.trainNumber)}</strong></td>
+            <td>${RailApp.escapeHtml(t.trainName)}</td>
+            <td>${RailApp.escapeHtml(t.sourceCode || '-')}<br><small class="muted">${RailApp.escapeHtml(t.sourceStation || '')}</small></td>
+            <td>${RailApp.escapeHtml(t.destinationCode || '-')}<br><small class="muted">${RailApp.escapeHtml(t.destinationStation || '')}</small></td>
+            <td>${RailApp.escapeHtml(t.departureTime || '--:--')} / ${RailApp.escapeHtml(t.arrivalTime || '--:--')}</td>
+            <td><strong>${t.totalSeats ?? 0}</strong></td>
+            <td><span class="badge badge-info">${RailApp.escapeHtml(t.trainType)}</span></td>
+            <td>${RailApp.statusBadge(t.active ? 'ACTIVE' : 'INACTIVE')}</td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a href="edit-train.html?id=${t.trainId}" class="btn btn-outline btn-sm">Edit</a>
+              <button type="button" class="btn btn-danger btn-sm del-btn" data-id="${t.trainId}" data-num="${RailApp.escapeHtml(t.trainNumber)}">Delete</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="10" class="muted" style="text-align:center;">No trains found.</td></tr>';
+
+        document.querySelectorAll('.del-btn').forEach(b => b.onclick = async () => {
+          const ok = await RailApp.confirmDialog(
+            'Delete / Deactivate Train',
+            `Delete train ${b.dataset.num}? If it has existing bookings, it will be deactivated automatically.`
+          );
+          if (!ok) return;
+          try {
+            const r = await RailApp.api('api/admin/trains/delete', {
+              method: 'POST',
+              body: { trainId: Number(b.dataset.id) }
+            });
+            RailApp.toast(r.message, 'success');
+            await loadTrains(document.getElementById('train-search-q').value.trim());
+          } catch (err) {
+            RailApp.toast(err.message, 'error');
+          }
+        });
+
+        document.getElementById('trains-pagination').innerHTML = `
+          <span class="muted">Page ${page} of ${totalPages} (${allTrains.length} trains)</span>
+          <button type="button" class="btn btn-outline btn-sm" ${page <= 1 ? 'disabled' : ''} id="prev-t">Prev</button>
+          <button type="button" class="btn btn-outline btn-sm" ${page >= totalPages ? 'disabled' : ''} id="next-t">Next</button>`;
+        document.getElementById('prev-t').onclick = () => { page--; render(); };
+        document.getElementById('next-t').onclick = () => { page++; render(); };
+      }
+
+      document.getElementById('train-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadTrains(document.getElementById('train-search-q').value.trim());
+      });
+      document.getElementById('train-search-reset').addEventListener('click', () => {
+        document.getElementById('train-search-q').value = '';
+        loadTrains('');
+      });
+
+      await loadTrains();
+    });
+  </script>
+</body>
+</html>

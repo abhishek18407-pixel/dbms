@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Train Search Results &amp; Availability — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container">
+    <div class="card">
+      <div class="card-header">
+        <h1 class="card-title" style="font-size:1.35rem;">Train Results &amp; Live Seat Availability</h1>
+        <a href="search-trains.html" class="btn btn-outline btn-sm">New Search</a>
+      </div>
+
+      <div id="results-alert" class="form-alert" role="alert"></div>
+
+      <form id="refine-search-form" novalidate>
+        <div class="grid-4" style="align-items:end;">
+          <div class="form-group">
+            <label for="srcStation">Source Station</label>
+            <select id="srcStation" required></select>
+          </div>
+          <div class="form-group">
+            <label for="dstStation">Destination Station</label>
+            <select id="dstStation" required></select>
+          </div>
+          <div class="form-group">
+            <label for="journeyDate">Journey Date</label>
+            <input type="date" id="journeyDate" required>
+          </div>
+          <div class="form-group">
+            <button type="submit" class="btn btn-primary" style="width:100%;">Modify Search</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="flex-between mb-2">
+      <div id="results-summary" class="muted"></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <label for="class-filter" class="muted" style="font-weight:600;">Filter Class:</label>
+        <select id="class-filter" style="width:auto;">
+          <option value="ALL">All Classes</option>
+          <option value="1A">1A (First AC)</option>
+          <option value="2A">2A (AC 2 Tier)</option>
+          <option value="3A">3A (AC 3 Tier)</option>
+          <option value="SL">SL (Sleeper)</option>
+          <option value="CC">CC (Chair Car)</option>
+          <option value="EC">EC (Executive Chair)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="results-container"></div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/train-search.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.getSession(true);
+      RailApp.renderNavbar(user, 'trains');
+
+      const params = new URLSearchParams(window.location.search);
+      const srcParam = params.get('sourceId');
+      const dstParam = params.get('destId');
+      const dateParam = params.get('date') || RailApp.tomorrowIso();
+
+      const dateEl = document.getElementById('journeyDate');
+      dateEl.min = TrainSearchUI.todayIso();
+      dateEl.value = dateParam;
+
+      await RailApp.populateStationsDropdown(['srcStation', 'dstStation'], {
+        srcStation: srcParam,
+        dstStation: dstParam
+      });
+
+      let lastResults = [];
+
+      function renderResults() {
+        const classFilter = document.getElementById('class-filter').value;
+        const container = document.getElementById('results-container');
+        const summary = document.getElementById('results-summary');
+
+        const filteredTrains = classFilter === 'ALL'
+          ? lastResults
+          : lastResults.filter(t => (t.classes || []).some(c => c.coachType === classFilter));
+
+        summary.textContent = `${filteredTrains.length} train(s) found for ${document.getElementById('journeyDate').value}`;
+
+        if (filteredTrains.length === 0) {
+          container.innerHTML = `
+            <div class="card">
+              <h3 class="card-title">No Trains Available</h3>
+              <p class="muted mt-1">No matching active schedules were found for this route, date, or selected class filter.</p>
+            </div>`;
+          return;
+        }
+
+        container.innerHTML = filteredTrains.map(t => {
+          const classesToShow = classFilter === 'ALL'
+            ? (t.classes || [])
+            : (t.classes || []).filter(c => c.coachType === classFilter);
+
+          return `
+            <div class="train-card">
+              <div class="train-card-top">
+                <div>
+                  <span class="badge badge-info">${RailApp.escapeHtml(t.trainType)}</span>
+                  <strong style="font-size:1.15rem;margin-left:8px;">${RailApp.escapeHtml(t.trainNumber)} — ${RailApp.escapeHtml(t.trainName)}</strong>
+                </div>
+                <div>${RailApp.statusBadge(t.scheduleStatus)}</div>
+              </div>
+
+              <div class="train-timings">
+                <div class="time-block">
+                  <strong>${RailApp.escapeHtml(t.departureTime)}</strong>
+                  <span>${RailApp.escapeHtml(t.sourceCode)} — ${RailApp.escapeHtml(t.sourceName)}</span>
+                </div>
+                <div class="muted" style="text-align:center;">
+                  <div>&mdash; ${RailApp.escapeHtml(t.durationFormatted)} &mdash;</div>
+                  <small>Date: ${RailApp.escapeHtml(t.journeyDate)}</small>
+                </div>
+                <div class="time-block">
+                  <strong>${RailApp.escapeHtml(t.arrivalTime)}</strong>
+                  <span>${RailApp.escapeHtml(t.destinationCode)} — ${RailApp.escapeHtml(t.destinationName)}</span>
+                </div>
+              </div>
+
+              <div class="class-grid">
+                ${classesToShow.map(c => {
+                  const bookUrl = `booking.html?scheduleId=${t.scheduleId}&sourceId=${t.sourceStationId}&destId=${t.destinationStationId}&coachType=${encodeURIComponent(c.coachType)}&fare=${c.fare}&train=${encodeURIComponent(t.trainNumber + ' ' + t.trainName)}&route=${encodeURIComponent(t.sourceCode + ' → ' + t.destinationCode)}&date=${encodeURIComponent(t.journeyDate)}&dep=${encodeURIComponent(t.departureTime)}&arr=${encodeURIComponent(t.arrivalTime)}`;
+                  const cellId = `avail-${t.scheduleId}-${c.coachType}`;
+                  return `
+                    <div class="class-box" id="${cellId}">
+                      <div class="flex-between">
+                        <strong>${RailApp.escapeHtml(c.coachType)}</strong>
+                        <strong>${RailApp.formatCurrency(c.fare)}</strong>
+                      </div>
+                      <div class="mt-1">${TrainSearchUI.availabilityBadge(c.bookingStatus || (c.availableSeats > 0 ? 'AVAILABLE' : 'WAITLIST'))}</div>
+                      <span class="muted seat-count-label">Seats: ${c.availableSeats} / ${c.totalSeats}</span>
+                      <div style="display:flex;gap:6px;margin-top:6px;">
+                        <button type="button" class="btn btn-outline btn-sm refresh-avail-btn"
+                                data-sched="${t.scheduleId}" data-src="${t.sourceStationId}"
+                                data-dst="${t.destinationStationId}" data-cls="${RailApp.escapeHtml(c.coachType)}"
+                                data-target="${cellId}">Check</button>
+                        <a href="${bookUrl}" class="btn btn-sm ${c.availableSeats > 0 ? 'btn-primary' : 'btn-outline'}"
+                           ${c.availableSeats <= 0 ? 'style="pointer-events:none;opacity:0.5;"' : ''}>Book</a>
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>`;
+        }).join('');
+
+        container.querySelectorAll('.refresh-avail-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            try {
+              const res = await RailApp.api(
+                `api/trains/availability?scheduleId=${btn.dataset.sched}&sourceId=${btn.dataset.src}&destId=${btn.dataset.dst}&coachType=${encodeURIComponent(btn.dataset.cls)}`
+              );
+              const av = res.data;
+              const box = document.getElementById(btn.dataset.target);
+              if (box) {
+                box.querySelector('.seat-count-label').textContent = `Seats: ${av.availableSeats} / ${av.totalSeats}`;
+                box.querySelector('div.mt-1').innerHTML = TrainSearchUI.availabilityBadge(av.bookingStatus);
+              }
+              RailApp.toast(`Live check: ${av.coachType} has ${av.availableSeats} seat(s) (${av.bookingStatus})`, 'info');
+            } catch (err) {
+              RailApp.toast(err.message, 'error');
+            }
+          });
+        });
+      }
+
+      async function runSearch(src, dst, dt) {
+        AuthUI.showFormAlert('results-alert', '');
+        const err = TrainSearchUI.validateSearchInputs(src, dst, dt);
+        if (err) {
+          AuthUI.showFormAlert('results-alert', err, 'error');
+          lastResults = [];
+          renderResults();
+          return;
+        }
+        try {
+          const res = await RailApp.api(
+            `api/trains/search?sourceId=${encodeURIComponent(src)}&destId=${encodeURIComponent(dst)}&date=${encodeURIComponent(dt)}`
+          );
+          lastResults = res.data || [];
+          renderResults();
+        } catch (errApi) {
+          AuthUI.showFormAlert('results-alert', errApi.message, 'error');
+          RailApp.toast(errApi.message, 'error');
+        }
+      }
+
+      document.getElementById('class-filter').addEventListener('change', renderResults);
+      document.getElementById('refine-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const s = document.getElementById('srcStation').value;
+        const d = document.getElementById('dstStation').value;
+        const dt = document.getElementById('journeyDate').value;
+        history.replaceState(null, '', `train-results.html?sourceId=${s}&destId=${d}&date=${dt}`);
+        runSearch(s, d, dt);
+      });
+
+      if (srcParam && dstParam) {
+        await runSearch(srcParam, dstParam, dateParam);
+      } else {
+        document.getElementById('results-summary').textContent = 'Select a route and journey date to view trains.';
+      }
+    });
+  </script>
+</body>
+</html>

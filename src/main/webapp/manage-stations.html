@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Stations — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="card">
+        <div class="card-header">
+          <h1 class="card-title" style="font-size:1.3rem;" id="station-form-title">Add New Station</h1>
+          <button type="button" class="btn btn-outline btn-sm" id="reset-btn" style="display:none;">Cancel Edit</button>
+        </div>
+        <form id="station-form">
+          <input type="hidden" id="editStationId">
+          <div class="grid-4">
+            <div class="form-group">
+              <label for="stationCode">Station Code</label>
+              <input type="text" id="stationCode" placeholder="e.g., LKO" maxlength="10" required>
+            </div>
+            <div class="form-group">
+              <label for="stationName">Station Name</label>
+              <input type="text" id="stationName" placeholder="e.g., Lucknow Charbagh" required>
+            </div>
+            <div class="form-group">
+              <label for="city">City</label>
+              <input type="text" id="city" placeholder="e.g., Lucknow" required>
+            </div>
+            <div class="form-group">
+              <label for="state">State</label>
+              <input type="text" id="state" placeholder="e.g., Uttar Pradesh" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="save-btn">Add Station</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Railway Stations Directory</h2>
+          <input type="text" id="search-box" placeholder="Search by code, name, city, or state..." style="max-width:300px;">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Code</th><th>Station Name</th><th>City</th><th>State</th><th>Actions</th></tr></thead>
+            <tbody id="stations-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination-bar"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('stations');
+
+      let allStations = [];
+      let page = 1;
+      const pageSize = 10;
+
+      async function loadStations(q = '') {
+        const res = await RailApp.api(`api/admin/stations?q=${encodeURIComponent(q)}`);
+        allStations = res.data || [];
+        render();
+      }
+
+      function render() {
+        const totalPages = Math.max(1, Math.ceil(allStations.length / pageSize));
+        if (page > totalPages) page = totalPages;
+        const slice = allStations.slice((page - 1) * pageSize, page * pageSize);
+
+        document.getElementById('stations-tbody').innerHTML = slice.map(s => `
+          <tr>
+            <td>${s.stationId}</td>
+            <td><span class="badge badge-info">${RailApp.escapeHtml(s.stationCode)}</span></td>
+            <td>${RailApp.escapeHtml(s.stationName)}</td>
+            <td>${RailApp.escapeHtml(s.city)}</td>
+            <td>${RailApp.escapeHtml(s.state || '-')}</td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm edit-btn" data-st='${RailApp.escapeHtml(JSON.stringify(s))}'>Edit</button>
+              <button type="button" class="btn btn-danger btn-sm del-btn" data-id="${s.stationId}" data-code="${RailApp.escapeHtml(s.stationCode)}">Delete</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;">No stations found.</td></tr>';
+
+        document.querySelectorAll('.edit-btn').forEach(b => b.onclick = () => {
+          const s = JSON.parse(b.dataset.st);
+          document.getElementById('editStationId').value = s.stationId;
+          document.getElementById('stationCode').value = s.stationCode;
+          document.getElementById('stationName').value = s.stationName;
+          document.getElementById('city').value = s.city;
+          document.getElementById('state').value = s.state || '';
+          document.getElementById('station-form-title').textContent = 'Update Station ' + s.stationCode;
+          document.getElementById('save-btn').textContent = 'Update Station';
+          document.getElementById('reset-btn').style.display = 'inline-flex';
+        });
+
+        document.querySelectorAll('.del-btn').forEach(b => b.onclick = async () => {
+          const ok = await RailApp.confirmDialog('Delete Station', `Delete station ${b.dataset.code}?`);
+          if (!ok) return;
+          try {
+            await RailApp.api('api/admin/stations/delete', {
+              method: 'POST',
+              body: { stationId: Number(b.dataset.id) }
+            });
+            RailApp.toast('Station deleted.', 'success');
+            await loadStations(document.getElementById('search-box').value.trim());
+          } catch (err) {
+            RailApp.toast(err.message, 'error');
+          }
+        });
+
+        document.getElementById('pagination-bar').innerHTML = `
+          <span class="muted">Page ${page} of ${totalPages} (${allStations.length} stations)</span>
+          <button type="button" class="btn btn-outline btn-sm" ${page <= 1 ? 'disabled' : ''} id="prev-p">Prev</button>
+          <button type="button" class="btn btn-outline btn-sm" ${page >= totalPages ? 'disabled' : ''} id="next-p">Next</button>`;
+        document.getElementById('prev-p').onclick = () => { page--; render(); };
+        document.getElementById('next-p').onclick = () => { page++; render(); };
+      }
+
+      function resetForm() {
+        document.getElementById('station-form').reset();
+        document.getElementById('editStationId').value = '';
+        document.getElementById('station-form-title').textContent = 'Add New Station';
+        document.getElementById('save-btn').textContent = 'Add Station';
+        document.getElementById('reset-btn').style.display = 'none';
+      }
+      document.getElementById('reset-btn').onclick = resetForm;
+
+      let searchTimer;
+      document.getElementById('search-box').addEventListener('input', (e) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          page = 1;
+          loadStations(e.target.value.trim());
+        }, 250);
+      });
+
+      document.getElementById('station-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editStationId').value;
+        const payload = {
+          stationCode: document.getElementById('stationCode').value.trim().toUpperCase(),
+          stationName: document.getElementById('stationName').value.trim(),
+          city: document.getElementById('city').value.trim(),
+          state: document.getElementById('state').value.trim()
+        };
+        try {
+          if (editId) {
+            payload.stationId = Number(editId);
+            await RailApp.api('api/admin/stations/update', { method: 'POST', body: payload });
+            RailApp.toast('Station updated.', 'success');
+          } else {
+            await RailApp.api('api/admin/stations/add', { method: 'POST', body: payload });
+            RailApp.toast('Station added.', 'success');
+          }
+          resetForm();
+          await loadStations(document.getElementById('search-box').value.trim());
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      });
+
+      await loadStations();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar"></aside>
+
+    <main class="main-content">
+      <div class="flex-between mb-2">
+        <div>
+          <h1 style="font-size:1.55rem;color:var(--navy-800);">Administrator Dashboard</h1>
+          <p class="muted">Live operational metrics fetched directly from MySQL.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a href="add-train.html" class="btn btn-primary btn-sm">+ Add Train</a>
+          <button type="button" class="btn btn-outline btn-sm" id="refresh-btn">Refresh Stats</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Trains</div>
+          <div class="stat-value" id="st-trains">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Stations</div>
+          <div class="stat-value" id="st-stations">0</div>
+        </div>
+        <div class="stat-card accent">
+          <div class="stat-label">Registered Passengers</div>
+          <div class="stat-value" id="st-users">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Bookings</div>
+          <div class="stat-value" id="st-bookings">0</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-label">Confirmed Bookings</div>
+          <div class="stat-value" id="st-confirmed">0</div>
+        </div>
+        <div class="stat-card danger">
+          <div class="stat-label">Cancelled Bookings</div>
+          <div class="stat-value" id="st-cancelled">0</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-label">Net Simulated Revenue</div>
+          <div class="stat-value" id="st-revenue">₹0</div>
+        </div>
+      </div>
+
+      <div class="grid-4 mb-2">
+        <a href="manage-trains.html" class="quick-nav-card">
+          <strong>Manage Trains</strong>
+          <span class="muted">Add, edit, delete &amp; search trains</span>
+        </a>
+        <a href="manage-stations.html" class="quick-nav-card">
+          <strong>Manage Stations</strong>
+          <span class="muted">Update codes, cities &amp; states</span>
+        </a>
+        <a href="manage-schedules.html" class="quick-nav-card">
+          <strong>Manage Schedules</strong>
+          <span class="muted">Dates, status &amp; seat availability</span>
+        </a>
+        <a href="manage-cancellations.html" class="quick-nav-card">
+          <strong>Cancellations &amp; Refunds</strong>
+          <span class="muted">Inspect refunds &amp; cancelled PNRs</span>
+        </a>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Train-Wise Revenue &amp; Booking Report</h2>
+          <span class="muted">Aggregated using SQL JOIN, GROUP BY &amp; ORDER BY</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Train No</th><th>Train Name</th><th>Type</th><th>Bookings</th><th>Confirmed</th><th>Cancelled</th><th>Gross</th><th>Refunds</th><th>Net Revenue</th></tr>
+            </thead>
+            <tbody id="report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recent Payment Records</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>PNR</th><th>Customer</th><th>Method</th><th>Amount</th><th>Status</th><th>Txn ID</th></tr></thead>
+              <tbody id="payments-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recent Cancellations</h2>
+            <a href="manage-cancellations.html" class="muted">View All &rarr;</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>PNR</th><th>Customer</th><th>Refund</th><th>Status</th></tr></thead>
+              <tbody id="cancellations-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await RailApp.requireAuth('ADMIN');
+      if (!user) return;
+      RailApp.renderNavbar(user, 'admin');
+      AdminUI.renderSidebar('dashboard');
+
+      async function loadAll() {
+        try {
+          const [statsRes, repRes, payRes, canRes] = await Promise.all([
+            RailApp.api('api/admin/stats'),
+            RailApp.api('api/admin/reports'),
+            RailApp.api('api/admin/payments'),
+            RailApp.api('api/admin/cancellations')
+          ]);
+
+          const s = statsRes.data || {};
+          document.getElementById('st-trains').textContent = s.totalTrains ?? 0;
+          document.getElementById('st-stations').textContent = s.totalStations ?? 0;
+          document.getElementById('st-users').textContent = s.totalUsers ?? 0;
+          document.getElementById('st-bookings').textContent = s.totalBookings ?? 0;
+          document.getElementById('st-confirmed').textContent = s.confirmedBookings ?? 0;
+          document.getElementById('st-cancelled').textContent = s.cancelledBookings ?? 0;
+          document.getElementById('st-revenue').textContent = RailApp.formatCurrency(s.netRevenue);
+
+          const reports = repRes.data || [];
+          document.getElementById('report-tbody').innerHTML = reports.map(r => `
+            <tr>
+              <td><strong>${RailApp.escapeHtml(r.trainNumber)}</strong></td>
+              <td>${RailApp.escapeHtml(r.trainName)}</td>
+              <td>${RailApp.escapeHtml(r.trainType)}</td>
+              <td>${r.totalBookings}</td>
+              <td>${r.confirmedBookings}</td>
+              <td>${r.cancelledBookings}</td>
+              <td>${RailApp.formatCurrency(r.grossRevenue)}</td>
+              <td>${RailApp.formatCurrency(r.totalRefunds)}</td>
+              <td><strong>${RailApp.formatCurrency(r.netRevenue)}</strong></td>
+            </tr>`).join('');
+
+          const pays = payRes.data || [];
+          document.getElementById('payments-tbody').innerHTML = pays.slice(0, 8).map(p => `
+            <tr>
+              <td><strong>${RailApp.escapeHtml(p.pnr)}</strong></td>
+              <td>${RailApp.escapeHtml(p.customerName)}</td>
+              <td>${RailApp.escapeHtml(p.paymentMethod)}</td>
+              <td>${RailApp.formatCurrency(p.amount)}</td>
+              <td>${RailApp.statusBadge(p.paymentStatus)}</td>
+              <td><small>${RailApp.escapeHtml(p.transactionId)}</small></td>
+            </tr>`).join('');
+
+          const cans = canRes.data || [];
+          document.getElementById('cancellations-tbody').innerHTML = cans.length === 0
+            ? '<tr><td colspan="4" class="muted">No cancellations recorded.</td></tr>'
+            : cans.slice(0, 8).map(c => `
+              <tr>
+                <td><strong>${RailApp.escapeHtml(c.pnr)}</strong></td>
+                <td>${RailApp.escapeHtml(c.customerName)}</td>
+                <td>${RailApp.formatCurrency(c.refundAmount)}</td>
+                <td>${RailApp.statusBadge(c.refundStatus || 'SUCCESS')}</td>
+              </tr>`).join('');
+        } catch (err) {
+          RailApp.toast(err.message, 'error');
+        }
+      }
+
+      document.getElementById('refresh-btn').addEventListener('click', loadAll);
+      await loadAll();
+    });
+  </script>
+</body>
+</html>

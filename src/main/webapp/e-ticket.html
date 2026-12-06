@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Electronic Railway Ticket — RailReserve India</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-navbar"></nav>
+
+  <main class="container" style="max-width:920px;">
+    <div id="eticket-alert" class="form-alert" role="alert"></div>
+
+    <div id="eticket-card" class="card" style="display:none;border-top:5px solid var(--navy-800);">
+      <div class="card-header">
+        <div>
+          <span class="muted" style="text-transform:uppercase;font-weight:700;">Electronic Reservation Slip (E-Ticket)</span>
+          <h1 style="font-size:1.65rem;color:var(--navy-800);">PNR: <span id="et-pnr">-</span></h1>
+          <p class="muted">Booking ID: <strong id="et-booking-id">-</strong> | Txn Ref: <code id="et-txn-id">-</code></p>
+        </div>
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">Print Ticket</button>
+          <a id="download-pdf-btn" href="#" class="btn btn-primary btn-sm">Download PDF</a>
+          <a id="complete-pay-btn" href="#" class="btn btn-primary btn-sm" style="display:none;">Pay Now</a>
+          <a href="my-bookings.html" class="btn btn-navy btn-sm">My Bookings</a>
+        </div>
+      </div>
+
+      <div class="grid-3 mb-2">
+        <div class="class-box">
+          <span class="muted">Train &amp; Class</span>
+          <strong id="et-train">-</strong>
+          <small class="muted">Travel Class: <strong id="et-class">-</strong></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Journey Route</span>
+          <strong id="et-source">-</strong>
+          <small class="muted">To: <strong id="et-dest">-</strong></small>
+        </div>
+        <div class="class-box">
+          <span class="muted">Schedule &amp; Total Fare</span>
+          <strong id="et-date">-</strong>
+          <small class="muted">Timings: <span id="et-times">-</span> | Fare: <strong id="et-fare">-</strong></small>
+        </div>
+      </div>
+
+      <div class="flex-between mb-2" style="background:#f8fafc;padding:10px 14px;border-radius:8px;">
+        <span>Booking Status: <span id="et-booking-status"></span></span>
+        <span>Payment Status: <span id="et-pay-status"></span></span>
+      </div>
+
+      <h2 class="card-title mb-1">Passenger &amp; Seat Details</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Passenger Name</th><th>Age</th><th>Gender</th><th>Coach</th><th>Seat No.</th><th>Seat Type</th></tr>
+          </thead>
+          <tbody id="et-pax-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/e-ticket.js"></script>
+</body>
+</html>
